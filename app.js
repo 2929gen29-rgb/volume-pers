@@ -1152,12 +1152,12 @@ function rebuild(){
  U.nbs.forEach((n,i)=>{
   const nw=posv(n.w,10),nh=posv(n.h,12),nd=posv(n.d,10);
   const ng=new THREE.Group();ng.userData.dragKey="nb:"+i;
-  const body=new THREE.Mesh(new THREE.BoxGeometry(nw,nh,nd),mat(0xc0c7d0));body.position.y=nh/2;body.castShadow=!L;body.receiveShadow=!L;ng.add(body);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(nw,nh,nd),mat(0xaab3be));/* UI1: 近隣は計画建物より一段沈んだグレー */body.position.y=nh/2;body.castShadow=!L;body.receiveShadow=!L;ng.add(body);
   if(!L){
-   const ed=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x8B95A2,transparent:true,opacity:.50}));ed.position.copy(body.position);ng.add(ed);
+   const ed=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x8B95A2,transparent:true,opacity:.34}));ed.position.copy(body.position);ng.add(ed);
    const nf=Math.max(2,Math.min(18,Math.round(nh/3.1))),M=new THREE.Matrix4();
    const bandGeo=new THREE.BoxGeometry(nw*.88,.66,.055);
-   const bands=new THREE.InstancedMesh(bandGeo,new THREE.MeshLambertMaterial({color:0x64798F,transparent:true,opacity:.56}),nf*2);
+   const bands=new THREE.InstancedMesh(bandGeo,new THREE.MeshLambertMaterial({color:0x64798F,transparent:true,opacity:.36}),nf*2);
    for(let fl=0;fl<nf;fl++){const yy=(fl+.54)*(nh/nf);bands.setMatrixAt(fl*2,M.makeTranslation(0,yy,nd/2+.036));bands.setMatrixAt(fl*2+1,M.makeTranslation(0,yy,-nd/2-.036));}
    ng.add(bands);
    const parap=new THREE.Mesh(new THREE.BoxGeometry(nw+.14,.30,nd+.14),mat(0xAAB2BC));parap.position.y=nh+.15;ng.add(parap);
@@ -1202,7 +1202,7 @@ function rebuild(){
    const pm=new THREE.Mesh(eg, polyMat);
    pm.position.set(ox,y0+0.12,oz); pm.castShadow=!L; pm.receiveShadow=!L;
    pm.userData.dragKey="blk:"+bi; g.add(pm); dragMap["blk:"+bi]=pm;
-   if(!L){const pe=new THREE.LineSegments(new THREE.EdgesGeometry(eg,18),new THREE.LineBasicMaterial({color:0x6f7a88,transparent:true,opacity:.52}));pe.position.copy(pm.position);pe.renderOrder=2;g.add(pe);}
+   if(!L){const pe=new THREE.LineSegments(new THREE.EdgesGeometry(eg,18),new THREE.LineBasicMaterial({color:0x2B3D57,transparent:true,opacity:.72}));pe.position.copy(pm.position);pe.renderOrder=2;g.add(pe);}
    if(!U._exporting&&!L&&(U.sel==="blk:"+bi||(U.sel||"").startsWith("bpt:"+bi+":"))){
     const hg=new THREE.Group(); hg.position.set(ox,0,oz); hg.rotation.y=numv(b.ry,0)*Math.PI/180; g.add(hg);
     addVertexTools(hg,b.poly,"bpt:"+bi+":",()=>y0+bh+0.9,0xF2A33C,b.ry,true);
@@ -1266,7 +1266,7 @@ function rebuild(){
   const bodyCol = isOff?0x334f6f : (U.p.use==="ホテル")?0xcbbfa9 : (U.p.use==="倉庫・物流")?0xb5bdc6 : (U.p.use==="病院・医療")?0xd7dce1 : 0xd5dae0;
   const bodyOpt = isOff?{mat:new THREE.MeshLambertMaterial({color:0x3a587a,transparent:true,opacity:0.62})}:{};
   const bodyMesh=lbox(W,bh,D,bodyCol,0,y0+bh/2+0.12,0,bodyOpt);
-  if(!L){const be=new THREE.LineSegments(new THREE.EdgesGeometry(bodyMesh.geometry,18),new THREE.LineBasicMaterial({color:0x657180,transparent:true,opacity:.48}));be.position.copy(bodyMesh.position);bg.add(be);}
+  if(!L){const be=new THREE.LineSegments(new THREE.EdgesGeometry(bodyMesh.geometry,18),new THREE.LineBasicMaterial({color:0x2B3D57,transparent:true,opacity:.72}));be.position.copy(bodyMesh.position);bg.add(be);}
   if(bTo===f2&&U.tw.mode==="plan"){lbox(W+0.5,0.9,D+0.5,bodyCol===0x3a587a?0x33425a:bodyCol,0,y0+bh+0.55,0);
    if(f2===floorsAll)lbox(W*0.28,3,D*0.3,bodyCol===0x3a587a?0x33425a:bodyCol,W*0.22,y0+bh+2.4,-D*0.15);}
   if(f1===1&&!entDone){
@@ -1890,7 +1890,8 @@ function rebuild(){
     const mx=(mid.x+nxt.x)/2, mz=(mid.z+nxt.z)/2; const wx=sdx+numv(r.dx,0)+mx, wz=sdz+numv(r.dz,0)+mz;
     const sp=edgeLabelSprite(`道路${rc.ri+1}：幅${rc.W}m／残り${rc.remain}m`);sp.position.set(wx,groundY(wx,wz)+2.2,wz);sp.scale.multiplyScalar(1.25);
     sp.material.color.setHex(rc.lv==="ok"?0xBFE3D0:rc.lv==="warn"?0xFFE2B0:0xFFC4BC);g.add(sp);});
-   U.cobj.forEach((c,i)=>{if(!cobjVisibleInPhase(c,U.tw.mode))return;const rr=c._roadRemain;if(!rr)return;const sz=cobjSize(c.type,c.size)||{h:3};
+   // UI1: 同じ道路の車両は残り幅が同値で、道路ラベルと重複するため、選択中の車両だけに表示する
+   U.cobj.forEach((c,i)=>{if(!cobjVisibleInPhase(c,U.tw.mode))return;const rr=c._roadRemain;if(!rr||U.sel!=="co:"+i)return;const sz=cobjSize(c.type,c.size)||{h:3};
    const sp=edgeLabelSprite(`残り ${rr.remain}m`);const cx=numv(c.x,0),cz=numv(c.z,0);sp.position.set(cx,groundY(cx,cz)+posv(c.h,sz.h)+1.4,cz);sp.scale.multiplyScalar(1.15);
    sp.material.color.setHex(rr.lv==="ok"?0xBFE3D0:rr.lv==="warn"?0xFFE2B0:0xFFC4BC); g.add(sp);});}
  }else{U._roadClear=[];}
@@ -3495,6 +3496,14 @@ function renderHUD(){
  const t=document.getElementById("hud-toggle");if(t)t.onclick=()=>{const opening=!!U._hudMin;U._hudMin=!U._hudMin;if(opening)closeRightSurfaces("hud");renderHUD();renderTitle();};
 }
 window.renderHUD=renderHUD;
+// UI1: 右下スタック（判定HUD＋案件カード）の高さを --br-h に反映し、右側の選択カード／レイヤーの下端をその上で止める
+(function watchBrStack(){
+ if(typeof ResizeObserver!=="function")return;
+ let ro=null;
+ const bind=()=>{const st=document.getElementById("br-stack");if(!st){setTimeout(bind,600);return;}
+  ro=new ResizeObserver(()=>{const h=Math.ceil(st.getBoundingClientRect().height)||0;document.documentElement.style.setProperty("--br-h",h+"px");});ro.observe(st);};
+ bind();
+})();
 function renderTitle(){
  const _te=document.getElementById("title");if(_te)_te.style.display="";
  renderHUD(); if(typeof renderSelCard==="function")renderSelCard(); if(document.body.classList.contains("simple")&&typeof renderMobile==="function")renderMobile();
@@ -4340,7 +4349,7 @@ function tutorialRender(){
  if(!REAL_TUTORIAL.active){el.remove();return;}
  const s=REAL_TUTORIAL_STEPS[REAL_TUTORIAL.step],simple=document.body.classList.contains("simple");
  if(REAL_TUTORIAL.complete){
-  el.innerHTML=`<button class="rt-skip" onclick="exitRealTutorial(false)">自由操作へ</button><div class="rt-card complete"><small>GUIDED PROJECT / COMPLETE</small><h2>基本的な施工計画が<br><em>完成しました。</em></h2><p>案件情報 → 図面 → トレース → 仮設配置。ここからは全機能を自由に触れます。</p><button class="rt-primary" onclick="exitRealTutorial(false)">自由操作を始める <b>→</b></button></div>`;
+  el.innerHTML=`<div class="rt-dock"><div class="rt-head"><button class="rt-skip" onclick="exitRealTutorial(false)">自由操作へ</button></div><div class="rt-card complete"><small>GUIDED PROJECT / COMPLETE</small><h2>基本的な施工計画が<br><em>完成しました。</em></h2><p>案件情報 → 図面 → トレース → 仮設配置。ここからは全機能を自由に触れます。</p><button class="rt-primary" onclick="exitRealTutorial(false)">自由操作を始める <b>→</b></button></div></div>`;
   return;
  }
  let action="";
@@ -4349,7 +4358,7 @@ function tutorialRender(){
  if(REAL_TUTORIAL.step===0)action=`<button class="rt-primary" onclick="tutorialSetStep(1)">案件情報を確認する <b>→</b></button>`;
  if(REAL_TUTORIAL.step===4)action=`<button class="rt-primary" onclick="tutorialSelectCrane()">タワークレーンを選択 <b>→</b></button>`;
  if(REAL_TUTORIAL.step===5)action=`<button class="rt-primary" onclick="tutorialPlaceCrane()">この位置にタワークレーンを配置 <b>→</b></button>`;
- el.innerHTML=`<button class="rt-skip" onclick="exitRealTutorial(true)">チュートリアルをスキップ <small>ESC</small></button><div class="rt-progress" aria-label="${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length}">${REAL_TUTORIAL_STEPS.map((_,i)=>`<i class="${i<REAL_TUTORIAL.step?"done":i===REAL_TUTORIAL.step?"on":""}"></i>`).join("")}</div><div class="rt-card"><small>${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length} · GUIDED PROJECT / ${s.code}</small><h2>${s.title}</h2><p>${s.body}</p>${action||'<div class="rt-wait"><i></i><span>青く光っている場所だけ操作できます</span></div>'}</div>`;
+ el.innerHTML=`<div class="rt-dock"><div class="rt-head"><button class="rt-skip" onclick="exitRealTutorial(true)">チュートリアルをスキップ <small>ESC</small></button><div class="rt-progress" aria-label="${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length}">${REAL_TUTORIAL_STEPS.map((_,i)=>`<i class="${i<REAL_TUTORIAL.step?"done":i===REAL_TUTORIAL.step?"on":""}"></i>`).join("")}</div></div><div class="rt-card"><small>${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length} · GUIDED PROJECT / ${s.code}</small><h2>${s.title}</h2><p>${s.body}</p>${action||'<div class="rt-wait"><i></i><span>青く光っている場所だけ操作できます</span></div>'}</div></div>`;
  setTimeout(tutorialHighlight,30);
 }
 function tutorialHighlight(){
@@ -4701,6 +4710,10 @@ function renderTools(){
   };
   window.addEventListener("pointerup",endDrag);
   window.addEventListener("pointercancel",endDrag);
+  // UI1: グリップはポインタキャプチャ中のため dblclick の対象が #tools になり、
+  //      グリップの ondblclick が届かなかった。直前にグリップを押していればここで初期位置に戻す
+  el.addEventListener("pointerdown",(e)=>{el._gripDownAt=e.target.closest(".tool-grip")?Date.now():0;},true);
+  el.addEventListener("dblclick",(e)=>{if(e.target.closest(".tool-grip")||(el._gripDownAt&&Date.now()-el._gripDownAt<700)){e.preventDefault();toolsReset();}});
   el._dragBound=true;
  }
  if(!el.dataset.posApplied){
@@ -5348,7 +5361,9 @@ const _renderBarOrig=renderBar; renderBar=function(){_renderBarOrig();renderTool
  document.addEventListener("pointerdown",(e)=>{
   if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const t=e.target.closest("button,#subtabs div,#tabgroups .tg,.obj-row,.pc-flow button,.ly-row");
-  if(!t||t.disabled)return;t.classList.remove("ui-action-fire");void t.offsetWidth;t.classList.add("ui-action-fire");setTimeout(()=>t.classList.remove("ui-action-fire"),210);
+  // UI1: 中央寄せに transform を使う要素（チュートリアルの頂点・スキップ）は押下演出で位置がずれ、
+  //      pointerup が3D画面側に落ちてクリックが成立しないため対象外にする
+  if(!t||t.disabled||t.matches(".rt-trace-dot,.rt-skip"))return;t.classList.remove("ui-action-fire");void t.offsetWidth;t.classList.add("ui-action-fire");setTimeout(()=>t.classList.remove("ui-action-fire"),210);
  },{passive:true});
 })();
 

@@ -1852,7 +1852,8 @@ body.touch-full:not(.simple) #panel.collapsed #pwrap{display:none!important}
   /* Right inspector/layers are one exclusive lane. */
   body:not(.simple) #selcard,
   body:not(.simple) #layers{
-    top:62px!important;right:12px!important;bottom:12px!important;
+    /* UI1: 下端は右下の判定HUD＋案件カード（--br-h、app.jsが計測）の上で止める。低い画面でも高さ300pxは確保 */
+    top:62px!important;right:12px!important;bottom:max(12px,min(calc(22px + var(--br-h,0px)),calc(100dvh - 362px)))!important;
     width:286px!important
   }
 }
@@ -2055,7 +2056,7 @@ body:not(.simple) #tools.dragging{background:transparent!important;box-shadow:no
 .cobj-group-actions .btn{min-height:29px;font-size:9.5px}
 
 /* v58: 既存ゼンゼロ風UIのまま選択操作のガイドを追加（PCのみ） */
-body:not(.simple) .sc-v58-help{font-size:11px;line-height:1.6;color:#B7D1FF;background:rgba(52,105,204,.14);border:1px solid rgba(97,146,241,.22);border-radius:7px;padding:7px 9px;margin-bottom:10px}
+body:not(.simple) .sc-v58-help{font-size:11px;line-height:1.6;color:#2B5A9C;background:#EEF4FF;border:1px solid #D3E1F5;border-radius:7px;padding:7px 9px;margin-bottom:10px}
 body:not(.simple) #tools .tool[title^="選択モード"]{min-width:48px}
 body:not(.simple) #tools .tool[title^="選択モード"].on{box-shadow:inset 0 0 0 1px rgba(124,171,255,.56)}
 
@@ -2089,16 +2090,21 @@ body:not(.simple) #tools .tool[title^="選択モード"].on{box-shadow:inset 0 0
   display:flex;min-width:58px!important;width:58px;
   min-height:46px;padding:5px 3px!important;
   flex-direction:column;align-items:center;justify-content:center;
-  white-space:normal;text-align:center;line-height:1.2
+  white-space:normal;text-align:center;line-height:1.2;
+  /* UI1: 背景板を外した後も読めるよう、非選択は白地＋濃紺文字 */
+  background:#FFFFFF;border:1px solid #D3DCE8;color:#2E4360;font-weight:700
  }
- body:not(.simple):not(.touch-full) #tools .tool span{font-size:17px}
+ body:not(.simple):not(.touch-full) #tools .tool span{font-size:17px;color:#2D5590}
+ body:not(.simple):not(.touch-full) #tools .tool:hover{background:#EEF4FF;border-color:#9DB9E6;color:#1C355A}
+ body:not(.simple):not(.touch-full) #tools .tool.on{background:#1F56B8;border-color:#1F56B8;color:#FFFFFF}
+ body:not(.simple):not(.touch-full) #tools .tool.on span{color:#FFFFFF}
  body:not(.simple):not(.touch-full) #tools .tool-grip{
   display:flex;flex-direction:column;
   width:58px!important;min-width:58px!important;
   min-height:36px!important;align-items:center;justify-content:center;
-  opacity:1!important;color:#B0CAFF!important;
+  opacity:1!important;color:#A9C4F5!important;
   padding:6px 2px!important;
-  background:rgba(52,90,158,.30)!important;
+  background:#16243D!important;
   border-radius:7px!important;cursor:grab;
   touch-action:none;user-select:none;pointer-events:auto
  }
@@ -2106,10 +2112,10 @@ body:not(.simple) #tools .tool[title^="選択モード"].on{box-shadow:inset 0 0
  body:not(.simple):not(.touch-full) #tools .tool-grip small{display:block!important;font-size:8px}
  body:not(.simple):not(.touch-full) #tools .tool-fold{
   display:flex!important;min-height:40px!important;
-  background:rgba(49,79,129,.26);color:#DCE8FF;
-  outline:1px solid rgba(107,147,213,.42)
+  background:#24364F;border-color:#24364F;color:#E3ECFA
  }
  body:not(.simple):not(.touch-full) #tools .tool-fold span{color:#AFC9FF}
+ body:not(.simple):not(.touch-full) #tools .tool-fold:hover{background:#2E4566;color:#FFFFFF}
  body:not(.simple):not(.touch-full) #tools .tool-hint{
   width:64px;overflow-wrap:anywhere;text-align:center;
   padding:8px 5px;line-height:1.45;font-size:10px
@@ -2222,3 +2228,74 @@ body:not(.simple) #selcard .sc-v63-steps button:not(.on):hover{
 body:not(.simple) #selcard .sc-v63-nudge button:focus-visible{
  outline:2px solid #4B82FF;outline-offset:2px
 }
+
+
+/* ============================================================
+   UI/UX 第1弾（v64）— チュートリアル中の表示整理・下地操作
+   ・既存の位置/動作は変えず、重なりと視線の分散だけを抑える
+   ============================================================ */
+/* ラッパーはスマホでは存在しない扱い（従来の固定配置のまま） */
+#real-tutorial .rt-dock,#real-tutorial .rt-head{display:contents}
+
+/* PC：スキップ・進捗・案内カードを3D表示域の下部に1つにまとめる
+   （上部コマンドバーとの重なりを解消し、左パネルの右側の中央に置く） */
+@media (min-width:821px){
+  body:not(.simple) #real-tutorial .rt-dock{
+    /* 左パネル（約338px）と右下の判定HUD（約324px）の間の中央 */
+    position:fixed;bottom:18px;left:calc(50vw + 7px);transform:translateX(-50%);
+    width:min(520px,calc(100vw - 700px));
+    display:flex;flex-direction:column;gap:7px;pointer-events:none
+  }
+  body:not(.simple) #real-tutorial .rt-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:4px 4px 4px 12px;border-radius:99px;
+    background:rgba(9,16,27,.80);border:1px solid rgba(255,255,255,.10);
+    -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)
+  }
+  body:not(.simple) #real-tutorial .rt-dock .rt-skip,
+  body:not(.simple) #real-tutorial .rt-dock .rt-progress,
+  body:not(.simple) #real-tutorial .rt-dock .rt-card{
+    position:static;left:auto;top:auto;bottom:auto;transform:none;width:auto
+  }
+  body:not(.simple) #real-tutorial .rt-dock .rt-skip{order:2;height:28px;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.06)}
+  body:not(.simple) #real-tutorial .rt-dock .rt-progress{order:1}
+  body:not(.simple) #real-tutorial .rt-dock .rt-progress i{background:rgba(255,255,255,.20)}
+  body:not(.simple) #real-tutorial .rt-dock .rt-progress i.done{background:#77A0E8}
+  body:not(.simple) #real-tutorial .rt-dock .rt-progress i.on{background:#4B82FF}
+  /* 案内カードは少し詰めて3Dを広く */
+  body:not(.simple) #real-tutorial .rt-dock .rt-card{padding:13px 16px 13px;animation:rtDockIn 240ms var(--v4-ease)}
+  body:not(.simple) #real-tutorial .rt-dock .rt-card h2{font-size:18px;margin:4px 0 3px}
+  body:not(.simple) #real-tutorial .rt-dock .rt-card p{font-size:12.5px;line-height:1.6}
+  body:not(.simple) #real-tutorial .rt-dock .rt-primary{min-height:40px;margin-top:10px}
+  body:not(.simple) #real-tutorial .rt-dock .rt-card.blocked{animation:rtDockBlocked 220ms ease}
+  /* 完了画面は「自由操作を始める」が主導線。上の小ボタンは控えめに */
+  body:not(.simple) #real-tutorial .rt-dock .rt-head:has(.rt-skip:only-child){justify-content:flex-end;background:transparent;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (min-width:821px) and (max-width:1219px){
+  /* 狭いPCではHUDと並べる余裕がないため、左パネルの右側の中央に置く（HUDは薄く表示中） */
+  body:not(.simple) #real-tutorial .rt-dock{left:calc(50vw + 130px);width:min(520px,calc(100vw - 460px))}
+}
+@keyframes rtDockIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rtDockBlocked{0%,100%{transform:none}35%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+
+/* チュートリアル中：今の操作に関係しないUIは控えめに／被るものは隠す。
+   指示対象（左パネル内の強調・青い点）はこれらの外にあるため影響しない */
+body.tutorial-mode #selcard,
+body.tutorial-mode #layers,
+body.tutorial-mode #drag,
+body.tutorial-mode #under-control,
+body.tutorial-mode.simple #mact{display:none!important}
+body.tutorial-mode:not(.simple) #bar,
+body.tutorial-mode:not(.simple) #tools,
+body.tutorial-mode:not(.simple) #br-stack{opacity:.34;filter:saturate(.35);pointer-events:none;transition:opacity 160ms ease}
+
+/* スタート画面表示中は操作ヒント帯を出さない */
+body.start-open #drag{display:none!important}
+/* チュートリアル中の通知は下部の案内カードと重ならないよう上部に出す */
+body.tutorial-mode:not(.simple) #toast{bottom:auto;top:72px}
+
+/* F: 下地操作中は「完了」を主ボタンとして明示し、トーストを操作バーの上へ逃がす */
+#under-control.on .under-done{background:#2768D3;border-color:#2768D3;color:#FFFFFF;padding:0 18px;font-size:12px}
+#under-control.on .under-done:hover{background:#1F56B8}
+body:not(.simple):not(.tutorial-mode):has(#under-control.on) #toast{bottom:84px}
+
