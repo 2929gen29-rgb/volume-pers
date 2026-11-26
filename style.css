@@ -2299,3 +2299,5 @@ body.tutorial-mode:not(.simple) #toast{bottom:auto;top:72px}
 #under-control.on .under-done:hover{background:#1F56B8}
 body:not(.simple):not(.tutorial-mode):has(#under-control.on) #toast{bottom:84px}
 
+/* v65: 下地バー表示中は同じ位置の操作ヒント帯を出さない（内容は下地バーと選択カードに集約） */
+body.has-under-ctl:not(.simple) #drag{display:none!important}

@@ -55,8 +55,8 @@ const U={
  poles:{n:3,pitch:18,far:true,dx:0,dz:0,ry:0},
  demo:{w:22,d:14,h:9,dx:0,dz:0,ry:0},
  tw:{mode:"plan",step:8,fenceShape:"rect",fencePts:[],fenceGateSeg:0,pitDepth:4,retainMargin:1,pilePitch:5,pileDia:0.8,pileLen:15,oldPiles:false,oldPitch:4,oldRot:0,oldExtend:2,oldDx:0,oldDz:0,steelPitch:7,crane:true,craneModel:"JCL022",craneHeight:0, craneX:18,craneZ:-2,craneJib:28,craneRot:25,radius:true,ev:true,evX:-6,evZ:null,evRy:0,fence:true,fenceH:3,fenceGate:"front",fenceAll:false,fenceDx:0,fenceDz:0,fenceRy:0,fenceW:0,fenceD:0,scaffold:true,poles:false,person:false,mixer:false,mixX:-12,mixZ:null,mixRy:0,rough:false,rufX:14,rufZ:-2,rufRy:0},
- under:{tex:null,show:true,width:40,opacity:.65,rot:0,dx:0,dz:0,pages:1,page:1,raw:null,gsiKind:"std",gsiZoom:17,gsiStatus:""},
- photo:{tex:null,show:true,width:160,opacity:.8,rot:0,dx:0,dz:0},
+ under:{tex:null,show:true,width:40,opacity:.65,rot:0,dx:0,dz:0,pages:1,page:1,raw:null,gsiKind:"std",gsiZoom:17,gsiStatus:"",lock:false,linkSite:true},
+ photo:{tex:null,show:true,width:160,opacity:.8,rot:0,dx:0,dz:0,lock:false},
  nbs:[], line:false, auto:true, tab:"諸元", tabGroup:"建物", moveLayers:false,
  guide:{show:false, road:1.25, nbor:1.25},
  sun:{az:135, alt:55},
@@ -470,7 +470,7 @@ function dragCandidates(){const small=["crane","ev","mixer","rough","poles","dem
  for(const[k,o]of Object.entries(dragMap)){
   if(tempOnly&&!_tempDragKey(k))continue;
   if(small.includes(k)||k.startsWith("nb:")||k.startsWith("blk:")||k.startsWith("co:")||k.startsWith("sub:")||k.startsWith("an:")||k.startsWith("fpt:")||k.startsWith("spt:")||k.startsWith("bpt:")||k.startsWith("rd:")||k.startsWith("rpt:"))out.push(o);
-  else if(!tempOnly&&(k==="site"||k==="under"||k==="photo"||k==="dxf")&&U.moveLayers)out.push(o);}
+  else if(!tempOnly&&(k==="site"||k==="under"||k==="photo"||k==="dxf")&&U.moveLayers&&!((k==="under"||k==="photo")&&U[k].lock))out.push(o);}
  return out;}
 function pickDrag(e){
  const r=renderer.domElement.getBoundingClientRect();
@@ -519,7 +519,9 @@ function setRy(k,deg){const r=objRyKey(k);if(!r)return;deg=((deg%360)+360)%360;
  else if(r[0]==="poles")U.poles.ry=+deg.toFixed(0);
  else if(r[0]==="demo")U.demo.ry=+deg.toFixed(0);
  else if(r[0]==="road")U.road.ry=+deg.toFixed(0);
- else if(r[0]==="under")U.under.rot=+deg.toFixed(1);
+ else if(r[0]==="under"){U.under.rot=+deg.toFixed(1);
+  // v65: 回転は敷地に連動しないので、なぞり済みのときに一度だけ知らせる
+  if(!window._underRotWarned&&U.under.linkSite!==false&&planHasContent()){window._underRotWarned=true;toast("PDFの回転には敷地・建物は追従しません。回転は、なぞる前に合わせてください","warn");}}
  else if(r[0]==="photo")U.photo.rot=+deg.toFixed(1);
  else if(r[0]==="nb"){if(U.nbs[r[1]])U.nbs[r[1]].ry=+deg.toFixed(0);}
  else if(r[0]==="blk"){if(U.blocks[r[1]])U.blocks[r[1]].ry=+deg.toFixed(0);}
@@ -665,7 +667,7 @@ const endPtr=(e)=>{if(_middleCamId===e.pointerId){_middleCamId=null;_middleCamPa
   if(k==="poles"){U.poles.dx=+(x-numv(U.site.dx,0)).toFixed(1);U.poles.dz=+(z-numv(U.site.dz,0)).toFixed(1);}
   if(k==="fence"){U.tw.fenceDx=+(x-numv(U.site.dx,0)).toFixed(1);U.tw.fenceDz=+(z-numv(U.site.dz,0)).toFixed(1);}
   if(k==="demo"){U.demo.dx=+(x-numv(U.site.dx,0)).toFixed(1);U.demo.dz=+(z-numv(U.site.dz,0)).toFixed(1);}
-  if(k==="under"){U.under.dx=+x.toFixed(1);U.under.dz=+z.toFixed(1);}
+  if(k==="under"){const ddx=+x.toFixed(2)-numv(U.under.dx,0),ddz=+z.toFixed(2)-numv(U.under.dz,0);U.under.dx=+x.toFixed(2);U.under.dz=+z.toFixed(2);if(U.under.linkSite!==false)shiftPlan(ddx,ddz);}
   if(k==="photo"){U.photo.dx=+x.toFixed(1);U.photo.dz=+z.toFixed(1);}
   if(k==="site"){U.site.dx=+x.toFixed(1);U.site.dz=+z.toFixed(1);rebuild();}
   if(k.startsWith("nb:")){const n=U.nbs[+k.slice(3)];if(n){n.x=+x.toFixed(1);n.z=+z.toFixed(1);}}
@@ -1144,8 +1146,8 @@ function rebuild(){
   const ar=st.tex.image?st.tex.image.height/st.tex.image.width:1, w=posv(st.width,40);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*ar),new THREE.MeshBasicMaterial({map:st.tex,transparent:true,opacity:numv(st.opacity,.7),depthWrite:false}));
   m.rotation.x=-Math.PI/2;m.rotation.z=numv(st.rot,0)*Math.PI/180;
-  m.position.set(numv(st.dx,0),y,numv(st.dz,0));m.userData.dragKey=key;g.add(m);dragMap[key]=m;};
- layer(U.photo,"photo",0.10);
+  m.position.set(numv(st.dx,0),y,numv(st.dz,0));m.renderOrder=key==="under"?3:2;m.userData.dragKey=key;g.add(m);dragMap[key]=m;};
+ layer(U.photo,"photo",0.15);   // v65: 地図は敷地面の上・PDFの下
  layer(U.under,"under",0.18);
 
  // 近隣建物：プレゼン時にも箱だけに見えない軽量ファサード
@@ -2294,14 +2296,19 @@ async function loadGsiMap(){
   // canvasをテクスチャ化して下敷きへ
   const tex=new THREE.CanvasTexture(cv);
   tex.needsUpdate=true;
-  if(U.under.tex)U.under.tex.dispose();
-  U.under.tex=tex; U.under.raw=null; U.under.pages=1; U.under.page=1;
-  U.under.width=+totalM.toFixed(1);  // 実寸幅を自動セット
-  U.under.show=true;
-  // 敷地中心が地図中心とずれる分を補正（タイル中心と実座標の差）
-  U.under.gsiStatus=`✓ ${tile.label}を表示（約${totalM.toFixed(0)}m四方 / ズーム${z}）\n出典：国土地理院`;
+  // v65: 地図は「地図・周辺写真」レイヤー（U.photo）に敷く。PDF（U.under）はその上に重ねられる
+  if(U.photo.tex)U.photo.tex.dispose();
+  U.photo.tex=tex; U.photo.show=true; U.photo.rot=0; U.photo.opacity=Math.max(.85,numv(U.photo.opacity,.85));
+  U.photo.width=+totalM.toFixed(1);  // 実寸幅を自動セット
+  // v65: 住所の点が原点（敷地の基準）に来るよう、タイル中心とのずれを補正（以前は未実装で最大で半タイルずれていた）
+  const mPerPx=mPerTile/TS;
+  const offPxX=(c.x-(cx-half))*TS-N*TS/2, offPxY=(c.y-(cy-half))*TS-N*TS/2;
+  U.photo.dx=+(-offPxX*mPerPx).toFixed(2); U.photo.dz=+(-offPxY*mPerPx).toFixed(2);
+  U.photo.lock=true;   // 地図は座標の基準なので既定で固定（誤ってずらさない）
+  if(!U.layers)U.layers={}; U.layers.under=true;
+  U.under.gsiStatus=`✓ ${tile.label}を表示（約${totalM.toFixed(0)}m四方 / ズーム${z}）\n地図は住所の位置に固定しました。PDFはこの上に重ねられます。\n出典：国土地理院`;
   U.under.gsiKind=kind; U.under.gsiZoom=z;
-  setUnderMoveMode(true);renderPanel();
+  rebuild();view("top",{instant:true});renderPanel();renderUnderControl();
  }catch(err){
   U.under.gsiStatus="取得失敗："+(err&&err.message?err.message:"不明なエラー");
   renderPanel();
@@ -2415,6 +2422,7 @@ window.restoreUnder=()=>{if(!_underOrig)return;if(U.under.tex&&U.under.tex!==_un
 async function loadUnderFile(file){
  _underOrig=null; U.under._crop=null;
  if(!file)return;
+ U.under.lock=false;   // v65: 新しい図面は位置合わせが必要なので移動可で始める
  if(file.type==="application/pdf"){
   const buf=await file.arrayBuffer();
   U.under.raw=buf;
@@ -2444,7 +2452,7 @@ async function renderPdfPage(){
 function loadPhotoFile(file){
  if(!file)return;
  const url=URL.createObjectURL(file);
- new THREE.TextureLoader().load(url,t=>{if(U.photo.tex)U.photo.tex.dispose();U.photo.tex=t;rebuild();renderPanel();});
+ new THREE.TextureLoader().load(url,t=>{if(U.photo.tex)U.photo.tex.dispose();U.photo.tex=t;U.photo.lock=false;rebuild();renderPanel();});
 }
 
 // ───── UI ─────
@@ -3212,6 +3220,12 @@ function renderPanel(){
    ${U.under.gsiStatus?`<div style="font-size:10px;color:#2552A0;white-space:pre-line;margin-top:6px;line-height:1.6">${U.under.gsiStatus}</div>`:""}
    <div style="font-size:9.5px;color:var(--mut);margin-top:6px;border-top:1px solid rgba(46,111,190,.15);padding-top:5px">出典：国土地理院（<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener" style="color:#2552A0">地理院タイル一覧</a>）。地図を含む資料には出典明記が必要です。手動で範囲を選びたい場合は <a href="#" onclick="openGsiMap();return false" style="color:#2552A0">地図を別タブで開く</a>。</div>
   </div>
+  ${U.photo.tex?`<div class="card" style="padding:8px 10px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:11.5px">地図レイヤー</b><button class="btn" style="font-size:11px;padding:2px 10px" onclick="toggleLayerLock('photo')">${U.photo.lock?"🔒 固定中（解除）":"🔓 移動可（固定する）"}</button></div>
+    ${CK("地図を表示",U.photo.show,"(v)=>S('photo.show',v)")}
+    ${SL("地図の透過度",U.photo.opacity,"(v)=>S('photo.opacity',v)",0.1,1,0.05)}</div>`:""}
+  ${U.under.tex?`<div class="card" style="padding:8px 10px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:11.5px">PDF（図面）レイヤー</b><button class="btn" style="font-size:11px;padding:2px 10px" onclick="toggleLayerLock('under')">${U.under.lock?"🔒 固定中（解除）":"🔓 移動可（固定する）"}</button></div>
+    ${CK("PDFを動かすと敷地・建物・仮設も一緒に動く",U.under.linkSite!==false,"(v)=>S('under.linkSite',v)")}
+    <div class="hint" style="margin:2px 0 0">手順：①地図を取得（自動で固定）→②PDFを読込・切り取り→③縮尺と回転を合わせ、地図の上へドラッグ→④固定してから敷地・建物をなぞる。</div></div>`:""}
   ${U.under.raw?`<button class="addbtn" style="margin-bottom:8px" onclick="parsePdfSummary()">📄 設計概要を自動読取（β）→ 諸元へ反映</button>`:""}
   ${U.under.pages>1?`<label class="f"><span>PDFページ（全${U.under.pages}p）</span><input type="number" min="1" max="${U.under.pages}" value="${U.under.page}" oninput="setPage(this.value)"></label>`:""}
   ${CK("下敷きを表示",U.under.show,"(v)=>S('under.show',v)")}
@@ -3232,8 +3246,8 @@ function renderPanel(){
  if(U.tab==="近隣"){
   h=`<div class="hint" style="margin:0 0 8px">該当住所の<b>Googleマップ航空写真のスクリーンショット</b>を読み込み、広域の下敷きにします（社内検討用・出典明記）。距離ツールで測った幅を「写真の幅」に入れると縮尺が合います。</div>
   <input type="file" accept="image/*" style="font-size:11px;width:100%;margin-bottom:8px" onchange="loadPhotoFile(this.files[0])">
-  ${CK("周辺写真を表示",U.photo.show,"(v)=>S('photo.show',v)")}
-  ${SL("写真の幅 = 実寸 m",U.photo.width,"(v)=>S('photo.width',v)",30,600,5)}
+  ${CK("地図・周辺写真を表示",U.photo.show,"(v)=>S('photo.show',v)")}
+  ${SL("写真の幅 = 実寸 m",U.photo.width,"(v)=>S('photo.width',v)",30,1200,5)}
   ${SL("回転 °",U.photo.rot,"(v)=>S('photo.rot',v)",-180,180,1)}
   ${SL("透過度",U.photo.opacity,"(v)=>S('photo.opacity',v)",0.1,1,0.05)}
   <div style="border-top:1px solid var(--line);margin:8px 0"></div>
@@ -4740,25 +4754,46 @@ function renderTools(){
 }
 window.renderTools=renderTools;
 
+// v65: PDFを動かしたとき、PDFからなぞった敷地・建物・道路・仮設を同じだけ平行移動する
+function planHasContent(){return !!((Array.isArray(U.site.poly)&&U.site.poly.length>2)||(U.blocks||[]).length||(U.roads||[]).length||(U.cobj||[]).length);}
+function shiftPlan(dx,dz){
+ if(!dx&&!dz)return;if(!planHasContent())return;
+ const r2=v=>+v.toFixed(2);
+ U.site.dx=r2(numv(U.site.dx,0)+dx);U.site.dz=r2(numv(U.site.dz,0)+dz);   // 敷地基準：建物・なぞった道路・仮囲い・解体・電柱が追従
+ (U.cobj||[]).forEach(c=>{c.x=r2(numv(c.x,0)+dx);c.z=r2(numv(c.z,0)+dz);});
+ (U.nbs||[]).forEach(n=>{n.x=r2(numv(n.x,0)+dx);n.z=r2(numv(n.z,0)+dz);});
+ (U.annot||[]).forEach(a=>{a.x=r2(numv(a.x,0)+dx);a.z=r2(numv(a.z,0)+dz);});
+ (U.subsurface||[]).forEach(a=>{a.x=r2(numv(a.x,0)+dx);a.z=r2(numv(a.z,0)+dz);});
+ const t=U.tw;[["craneX","craneZ"],["evX","evZ"],["mixX","mixZ"],["rufX","rufZ"]].forEach(([kx,kz])=>{if(t[kx]!=null&&t[kx]!=="")t[kx]=r2(numv(t[kx],0)+dx);if(t[kz]!=null&&t[kz]!=="")t[kz]=r2(numv(t[kz],0)+dz);});
+}
+window.shiftPlan=shiftPlan;
+window.toggleLayerLock=(key)=>{const st=U[key];if(!st)return;st.lock=!st.lock;
+ if(st.lock&&U.sel===key){U.sel=null;}
+ rebuild();renderSelCard(true);renderPanel();renderUnderControl();
+ toast(st.lock?(key==="photo"?"地図を固定しました":"PDFを固定しました"):(key==="photo"?"地図の固定を解除しました。ドラッグで移動できます":"PDFの固定を解除しました"),"ok");};
 function setUnderMoveMode(on){
  U.moveLayers=!!on;
- if(U.moveLayers&&U.under&&U.under.tex){
-  U.sel="under";U.auto=false;
+ const canU=!!(U.under&&U.under.tex&&!U.under.lock),canP=!!(U.photo&&U.photo.tex&&!U.photo.lock);
+ if(U.moveLayers&&(canU||canP)){
+  U.sel=canU?"under":"photo";U.auto=false;
   closeRightSurfaces("sel");
   renderSelCard(true);view("top",{instant:true});
- }else if(U.sel==="under"){U.sel=null;renderSelCard();}
+ }else if(U.moveLayers&&((U.under&&U.under.tex)||(U.photo&&U.photo.tex))){
+  toast("下地は固定中です。選択カードまたは「下敷き」タブで固定を解除してください","warn");
+ }else if(U.sel==="under"||U.sel==="photo"){U.sel=null;renderSelCard();}
  rebuild();renderBar();renderUnderControl();
 }
 window.setUnderMoveMode=setUnderMoveMode;
 function renderUnderControl(){
  let el=document.getElementById("under-control");
  if(!el){el=document.createElement("div");el.id="under-control";document.body.appendChild(el);}
- const has=!!(U.under&&U.under.tex&&U.under.show!==false);
+ const has=!!((U.under&&U.under.tex&&U.under.show!==false)||(U.photo&&U.photo.tex&&U.photo.show!==false));
+ document.body.classList.toggle("has-under-ctl",has&&!document.body.classList.contains("simple"));   // v65: 下部の操作ヒント帯と重ねない
  if(!has||document.body.classList.contains("simple")){el.style.display="none";return;}
  el.style.display="";
  const on=!!U.moveLayers;
  el.className=on?"on":"";
- el.innerHTML=`<button class="under-main" onclick="setUnderMoveMode(${!on})"><span>✥</span><b>${on?"下地操作中":"下地を動かす"}</b><small>${on?"ドラッグ＝移動　Ctrl＋ドラッグ＝回転":"PDF / 地理院地図を選択"}</small></button>${on?`<button class="under-done" onclick="setUnderMoveMode(false)">完了</button>`:""}`;
+ el.innerHTML=`<button class="under-main" onclick="setUnderMoveMode(${!on})"><span>✥</span><b>${on?"下地操作中":"下地を動かす"}</b><small>${on?"ドラッグ＝移動　Ctrl＋ドラッグ＝回転":(U.under&&U.under.tex?(U.under.lock?"PDFは固定中":"PDFの位置合わせ"):"地図は固定中")}</small></button>${on?`<button class="under-done" onclick="setUnderMoveMode(false)">完了</button>`:""}`;
 }
 window.renderUnderControl=renderUnderControl;
 
@@ -4874,6 +4909,8 @@ window.inspectorEditTransform=(field,value)=>{
   // Group-selected temporary objects should translate together.
   const ci=k.startsWith("co:")?Number(k.slice(3)):-1;
   const group=ci>=0&&cobjInGroup(ci)?cobjGroup():[];
+  // v65: PDFの数値移動・微調整も、ドラッグと同じく敷地・建物・仮設を連動させる
+  if(k==="under"&&U.under.linkSite!==false){const delta=next-numv(sp.ref[prop],0);shiftPlan(field==="x"?delta:0,field==="z"?delta:0);}
   if(group.length>=2){
    const delta=next-numv(sp.ref[prop],0);
    group.forEach(gi=>{const c=U.cobj[gi];if(c)c[prop]=+(numv(c[prop],0)+delta).toFixed(2);});
@@ -4959,16 +4996,19 @@ function renderSelCard(force){
   title="タワークレーン";
   body=`<label class="f"><span>機種</span><select onchange="S('tw.craneModel',this.value)">${Object.keys(CRANE_SPECS).map(m=>`<option value="${m}" ${U.tw.craneModel===m?"selected":""}>${m}　作業半径${CRANE_SPECS[m].work}m／${CRANE_SPECS[m].cap}t</option>`).join("")}</select></label><div style="font-size:11px;color:var(--mut)">作業半径 ${cs.work||"-"}m・尾部旋回 ${cs.tail||"-"}m</div>`;}
  else if(k==="under"){
-  title="下地（PDF・地理院地図）";
+  title="下地（PDF）";
   body=`<div class="under-control-note"><b>ドラッグ＝移動</b><span>Ctrl＋ドラッグ＝回転</span></div>
+   <label class="ck" style="margin:2px 0 6px"><input type="checkbox" ${U.under.linkSite!==false?"checked":""} onchange="U.under.linkSite=this.checked;renderSelCard(true)"> PDFを動かすと敷地・建物・仮設も一緒に動く</label>
    ${rowSL("回転 °",numv(U.under.rot,0),"(v)=>{snapshot('under.rot');U.under.rot=v;rebuildThrottled();}",0,359,1)}
    ${rowSL("透過度",numv(U.under.opacity,.65),"(v)=>{U.under.opacity=v;rebuildThrottled();}",.1,1,.05)}
-   <button class="btn btn-secondary" style="width:100%" onclick="view('top')">真上（配置）で見る</button>`;}
+   <div class="grid2"><button class="btn btn-secondary" onclick="view('top')">真上で見る</button><button class="btn btn-primary" onclick="toggleLayerLock('under')">🔒 位置を固定</button></div>`;}
  else if(k==="photo"){
-  title="周辺写真";
+  title=U.under.gsiStatus&&String(U.under.gsiStatus).startsWith("✓")?"地図（国土地理院）":"地図・周辺写真";
   body=`<div class="under-control-note"><b>ドラッグ＝移動</b><span>Ctrl＋ドラッグ＝回転</span></div>
    ${rowSL("回転 °",numv(U.photo.rot,0),"(v)=>{snapshot('photo.rot');U.photo.rot=v;rebuildThrottled();}",0,359,1)}
-   ${rowSL("透過度",numv(U.photo.opacity,.8),"(v)=>{U.photo.opacity=v;rebuildThrottled();}",.1,1,.05)}`;}
+   ${rowSL("透過度",numv(U.photo.opacity,.8),"(v)=>{U.photo.opacity=v;rebuildThrottled();}",.1,1,.05)}
+   <div class="hint" style="margin:4px 0">地図は座標の基準です。ずらしても敷地は動きません。</div>
+   <button class="btn btn-primary" style="width:100%" onclick="toggleLayerLock('photo')">🔒 位置を固定</button>`;}
  else if(k==="site"||k.startsWith("spt:")){
   title="敷地"+(Array.isArray(U.site.poly)?`（多角形・${U.site.poly.length}頂点・${siteArea().toFixed(0)}㎡）`:`（${posv(U.site.w,25)}×${posv(U.site.d,20)}m）`);
   body=Array.isArray(U.site.poly)?`<div style="font-size:10.5px;color:var(--mut)">青い頂点をドラッグで修正。辺の長さを表示中。</div>`:`<div class="grid2">${rowSL("間口 m",U.site.w,"(v)=>S('site.w',v)",5,120,0.5)}${rowSL("奥行 m",U.site.d,"(v)=>S('site.d',v)",5,120,0.5)}</div>`;}
