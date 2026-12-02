@@ -2301,3 +2301,94 @@ body:not(.simple):not(.tutorial-mode):has(#under-control.on) #toast{bottom:84px}
 
 /* v65: 下地バー表示中は同じ位置の操作ヒント帯を出さない（内容は下地バーと選択カードに集約） */
 body.has-under-ctl:not(.simple) #drag{display:none!important}
+
+/* ============================================================
+   v66 新しい案件スタートの流れ（flow.js）— PCのみ
+   上：手順バー／左：今やること1つ／3D上：一文の案内
+   ============================================================ */
+body.flow{--fl-navy:#13213A;--fl-ink:#17243A;--fl-mut:#556274;--fl-line:#DCE2EA;--fl-bg:#F3F5F8;--fl-blue:#1F5FD6;--fl-org:#D9641E}
+body.flow #panel,body.flow #bar,body.flow #tools,body.flow #layers,body.flow #selcard,body.flow #br-stack,
+body.flow #drag,body.flow #under-control,body.flow #layerchips,body.flow #panel-handle,body.flow #panel-mini,
+body.flow #settings-fixed,body.flow #mn-portal{display:none!important}
+/* フロー中は従来画面向けの通知（「〜タブで」等）を出さない。エラーだけ表示 */
+body.flow #toast.show:not(.err){display:none!important}
+#flowbar{position:fixed;left:0;right:0;top:0;height:60px;z-index:40;background:var(--fl-navy);display:flex;align-items:center;gap:16px;padding:0 16px 0 18px;box-sizing:border-box;font-family:"Noto Sans JP",system-ui,sans-serif}
+#flowbar .fb-brand{display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
+#flowbar .fb-brand b{font-size:17px;font-weight:900;color:#fff;letter-spacing:.02em}
+#flowbar .fb-brand i{width:1px;height:20px;background:#36507A}
+#flowbar .fb-brand span{font-size:13px;color:#C9D6EA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#flowbar .fb-steps{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:2px;min-width:0}
+#flowbar .fs{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 7px;border:0;border-radius:18px;background:transparent;color:#8597B3;font:500 13px "Noto Sans JP",sans-serif;cursor:pointer;white-space:nowrap}
+#flowbar .fs i{width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;font:600 12px "IBM Plex Mono",ui-monospace,monospace;font-style:normal;border:1px solid #42587A;box-sizing:border-box}
+#flowbar .fs.done{color:#AFC2DE}#flowbar .fs.done i{background:#2C4A78;border-color:#2C4A78;color:#CFE0FF}
+#flowbar .fs.now{color:#fff;font-weight:700;background:rgba(255,255,255,.10)}#flowbar .fs.now i{background:var(--fl-blue);border-color:var(--fl-blue);color:#fff}
+#flowbar .fs:hover:not(:disabled){background:rgba(255,255,255,.08)}#flowbar .fs:disabled{cursor:default;opacity:.7}
+#flowbar .fs-line{width:12px;height:1px;background:#36507A;flex:0 0 auto}
+#flowbar .fb-right{display:flex;gap:8px;flex:0 0 auto}
+#flowbar .fb-right button{height:36px;padding:0 14px;border-radius:8px;border:1px solid #42587A;background:transparent;color:#DCE6F5;font:500 13px "Noto Sans JP",sans-serif;cursor:pointer}
+#flowbar .fb-right button:hover{background:rgba(255,255,255,.08)}
+#flowpanel{position:fixed;left:0;top:60px;bottom:0;width:400px;z-index:39;background:#fff;border-right:1px solid var(--fl-line);box-sizing:border-box;padding:28px 28px 24px;display:flex;flex-direction:column;gap:18px;overflow-y:auto;font-family:"Noto Sans JP",system-ui,sans-serif;color:var(--fl-ink);box-shadow:4px 0 24px rgba(19,33,58,.06)}
+#flowpanel .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600}
+#flowpanel .fp-head{display:flex;flex-direction:column;gap:8px}
+#flowpanel .fp-head small{font:600 12px "IBM Plex Mono",ui-monospace,monospace;color:var(--fl-blue);letter-spacing:.08em}
+#flowpanel .fp-head h1{margin:0;font-size:25px;line-height:1.35;font-weight:900}
+#flowpanel .fp-head p{margin:0;font-size:13.5px;line-height:1.75;color:var(--fl-mut)}
+#flowpanel .fp-form{display:flex;flex-direction:column;gap:14px}
+#flowpanel label{display:flex;flex-direction:column;gap:6px}
+#flowpanel label>span,#flowpanel .fp-field>span{font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#flowpanel label em,#flowpanel .fp-field em{font-style:normal;font-size:12px;color:var(--fl-mut)}
+#flowpanel input:not([type=range]):not([type=file]),#flowpanel select{height:44px;border:1px solid #C9D2DE;border-radius:10px;padding:0 12px;font:500 15px "Noto Sans JP",sans-serif;color:var(--fl-ink);background:#fff;box-sizing:border-box;width:100%}
+#flowpanel input.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+#flowpanel input:focus,#flowpanel select:focus{outline:2px solid rgba(31,95,214,.35);border-color:var(--fl-blue)}
+#flowpanel input[type=range]{width:100%;accent-color:var(--fl-blue)}
+#flowpanel .fp-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#flowpanel .fp-grow{flex:1 1 auto;min-height:8px}
+#flowpanel .fp-actions{display:flex;flex-direction:column;gap:8px}
+#flowpanel .fp-primary{min-height:56px;border:0;border-radius:12px;background:var(--fl-blue);color:#fff;font:700 16px "Noto Sans JP",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 14px;cursor:pointer;transition:background .15s}
+#flowpanel .fp-primary small{font-size:12px;font-weight:400;color:#D6E3FA}
+#flowpanel .fp-primary:hover:not(:disabled){background:#174AA8}
+#flowpanel .fp-primary:disabled{background:#9DB3DA;cursor:not-allowed}
+#flowpanel .fp-secondary{min-height:44px;border:1px solid var(--fl-line);border-radius:10px;background:#fff;color:var(--fl-ink);font:500 14px "Noto Sans JP",sans-serif;padding:0 12px;cursor:pointer}
+#flowpanel .fp-secondary:hover{background:var(--fl-bg)}
+#flowpanel .fp-link{border:0;background:transparent;font:400 13px "Noto Sans JP",sans-serif;color:var(--fl-mut);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+#flowpanel .fp-err{background:#FBE7E5;color:#8E1F17;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;white-space:pre-line}
+#flowpanel .fp-tip{display:flex;gap:10px;background:#EEF4FF;color:#25406E;border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.65}
+#flowpanel .fp-tip b{flex:0 0 auto;font-size:12px;color:var(--fl-blue)}
+#flowpanel .fp-tip.ok{background:#E3F1E8;color:#1D5A36}#flowpanel .fp-tip.ok b{color:#1E7A45}
+#flowpanel .fp-kv{margin:0;border:1px solid var(--fl-line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+#flowpanel .fp-kv div{display:flex;justify-content:space-between;gap:12px}#flowpanel .fp-kv dt{font-size:13px;color:var(--fl-mut)}#flowpanel .fp-kv dd{margin:0;font-size:14px;font-weight:700;text-align:right}
+#flowpanel .fp-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--fl-bg);padding:4px;border-radius:10px}
+#flowpanel .fp-seg button{height:38px;border:0;border-radius:8px;background:transparent;font:500 13px "Noto Sans JP",sans-serif;color:var(--fl-mut);cursor:pointer}
+#flowpanel .fp-seg button.on{background:#fff;color:var(--fl-ink);font-weight:700;box-shadow:0 1px 3px rgba(19,33,58,.15)}
+#flowpanel .fp-drop{flex-direction:row;align-items:center;gap:12px;border:1.5px dashed #B9C6D8;border-radius:12px;padding:14px 16px;background:#FAFBFD;color:var(--fl-blue);cursor:pointer;position:relative}
+#flowpanel .fp-drop:hover{background:#F1F5FC;border-color:var(--fl-blue)}
+#flowpanel .fp-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#flowpanel .fp-drop span{display:flex;flex-direction:column;gap:2px}#flowpanel .fp-drop b{font-size:14px;color:var(--fl-ink)}#flowpanel .fp-drop small{font-size:12px;color:var(--fl-mut)}
+#flowpanel .fp-drop.has{border-style:solid;border-color:var(--fl-line);background:#fff}
+#flowpanel .fp-field{display:flex;flex-direction:column;gap:8px}
+#flowpanel .fp-field.fp-inline{flex-direction:row;align-items:center;justify-content:space-between}
+#flowpanel .fp-field.fp-inline input{width:110px!important}
+#flowpanel .fp-pages{display:flex;flex-wrap:wrap;gap:6px}
+#flowpanel .fp-pages button{min-width:40px;height:40px;border:1px solid var(--fl-line);border-radius:8px;background:#fff;font:600 13px "IBM Plex Mono",monospace;color:var(--fl-mut);cursor:pointer}
+#flowpanel .fp-pages button.on{border:2px solid var(--fl-blue);color:var(--fl-ink)}
+#flowpanel .fp-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#flowpanel .fp-steps li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;font-size:14px;color:var(--fl-mut)}
+#flowpanel .fp-steps li i{width:26px;height:26px;border-radius:13px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font:600 12px "IBM Plex Mono",monospace;font-style:normal;border:1px solid #C9D2DE;box-sizing:border-box}
+#flowpanel .fp-steps li.done i{background:#E3F1E8;border-color:#E3F1E8;color:#1E7A45}
+#flowpanel .fp-steps li.now{background:#EEF4FF;color:var(--fl-ink);font-weight:700}#flowpanel .fp-steps li.now i{background:var(--fl-blue);border-color:var(--fl-blue);color:#fff}
+#flowpanel .c-d{color:var(--fl-org)}#flowpanel .c-m{color:var(--fl-blue)}
+#flowpanel .fp-note{margin:0;font-size:12.5px;line-height:1.7;color:var(--fl-mut)}
+#flowpanel .fp-tasks{display:flex;flex-direction:column;gap:8px}
+#flowpanel .fp-task{border:1px solid var(--fl-line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+#flowpanel .fp-task>div{display:flex;align-items:center;gap:8px}#flowpanel .fp-task>div b{flex:1 1 auto}
+#flowpanel .fp-task b{font-size:15px}#flowpanel .fp-task>span{font-size:13px;line-height:1.6;color:var(--fl-mut)}
+#flowpanel .fp-task em{font-style:normal;font-size:12px;color:var(--fl-mut)}
+#flowpanel .fp-task.now{border:2px solid var(--fl-blue);background:#F5F8FF}
+#flowpanel .fp-task.now em{color:#fff;background:var(--fl-blue);border-radius:10px;padding:2px 8px;font-weight:700}
+#flowpanel .fp-task.done em{color:#1E7A45;background:#E3F1E8;border-radius:10px;padding:2px 8px;font-weight:700}
+#flowpanel .fp-task button{height:32px;padding:0 12px;border:1px solid var(--fl-line);border-radius:8px;background:#fff;font:500 13px "Noto Sans JP",sans-serif;color:var(--fl-ink);cursor:pointer}
+#flowpanel .fp-metric{background:var(--fl-bg);border-radius:12px;padding:12px 14px}
+#flowpanel .fp-metric small{display:block;font-size:12px;color:var(--fl-mut)}#flowpanel .fp-metric b{font-size:20px}
+#flowhint{position:fixed;top:76px;left:calc(400px + (100vw - 400px)/2);transform:translateX(-50%);z-index:38;background:var(--fl-navy);color:#fff;border-radius:22px;padding:10px 18px;font:500 14px "Noto Sans JP",sans-serif;white-space:nowrap;max-width:calc(100vw - 440px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 20px rgba(19,33,58,.25);pointer-events:none}
+body.flow #toast{left:calc(400px + (100vw - 400px)/2)!important;transform:translateX(-50%)!important;bottom:24px!important;top:auto!important}
+@media (max-width:1100px){#flowbar .fs span{display:none}#flowbar .fs{padding:0 6px}#flowbar .fb-brand span{display:none}}

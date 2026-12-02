@@ -538,6 +538,8 @@ el.addEventListener("pointerdown",(e)=>{
  if(e.pointerType==="mouse"&&e.button!==0)return;
  _camTween=null; // 手で触れた瞬間は進行中の演出を止める（フォーカス復帰点はまだ保持）
  ctrl.ptrs.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);
+ // v66: 新しい案件スタートの流れ（flow.js）が先にクリックを受け取る（2点合わせ・始点クリックで閉じる）
+ if(ctrl.ptrs.size===1&&typeof window.flowPointer==="function"&&window.flowPointer(e)){ctrl.ptrs.delete(e.pointerId);return;}
  // 多角形入力モード：地面クリックで頂点追加
  if(U.polyInput.on&&ctrl.ptrs.size===1){const gp=groundPoint(e);
   U.polyInput.pts.push({x:+(gp.x-numv(U.site.dx,0)).toFixed(2),z:+(gp.z-numv(U.site.dz,0)).toFixed(2)});
