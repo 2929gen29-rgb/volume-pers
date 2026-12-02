@@ -2458,3 +2458,9 @@ body.flow-dragging,body.flow-dragging *{cursor:grabbing!important}
 #flowpanel .fp-sl{gap:2px}
 #flowpanel .fp-sl>span{font-size:12.5px;font-weight:700}
 #flowpanel .fp-sl output{font-size:12.5px;color:var(--fl-mut)}
+/* v69 カタログ寸法モデル：作業半径の表示・出典 */
+#flowpanel .fp-reach{font-size:12px;color:#1E3A66;background:#EEF4FF;border:1px solid #CFE0FA;border-radius:8px;padding:7px 9px;line-height:1.5}
+#flowpanel .fp-reach b{font-size:14px;color:#2F6FE0}
+#flowpanel .fp-reach span{color:#5B6B82;white-space:nowrap}
+#flowpanel .fp-sl em{font-style:normal;color:#5B6B82;font-weight:500}
+#flowpanel .fp-src{margin:2px 0 0;font-size:10.5px;line-height:1.45;color:#6B7A90}

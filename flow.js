@@ -291,11 +291,18 @@ document.addEventListener("pointerup",(e)=>{
  endToolDrag();
 },true);
 document.addEventListener("pointercancel",endToolDrag,true);
+function reachLine(c,rc){
+ const f=x=>(+x).toFixed(1);
+ if(c.type==="backhoe")return `今の作業半径 <b>${f(rc.reach)} m</b>　最大 ${rc.max!=null?f(rc.max):"-"} m（目安）`;
+ return `今の作業半径 <b>${f(rc.reach)} m</b>・先端高さ ${f(rc.height)} m　<span>最大半径 ${rc.max!=null?f(rc.max):"-"} m</span>`;
+}
 window.flowParam=(key,v,el)=>{
  const i=selCoIndex();if(i<0)return;
  if(key==="h"&&typeof setCOHeight==="function")setCOHeight(i,v);else if(typeof setCOParam==="function")setCOParam(i,key,v);
- const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(key==="h"?" m":/Ry/.test(key)||key==="boomAngle"?"°":"%");}
- if(key==="boomPct")renderFlow(true);
+ const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(key==="h"?" m":/Ry|Ang/.test(key)?"°":"%");}
+ const c=U.cobj&&U.cobj[i];
+ const rc=c&&typeof cobjReach==="function"?cobjReach(c):null,re=document.getElementById("fpReach");if(rc&&re)re.innerHTML=reachLine(c,rc);
+ const le=document.getElementById("fpLen");if(le&&rc&&c.type==="rough")le.textContent=`（${rc.len.toFixed(1)}m）`;
 };
 window.flowPhase=(m)=>{
  if(m==="plan"&&(U.cobj||[]).length)FLOW.err="";
@@ -551,21 +558,37 @@ function panelHtml(){
    const sl=(label,key,val,min,max,step,unit)=>`<label class="fp-sl"><span>${label}<output class="mono">${(+val).toFixed(step<1?1:0)}${unit||""}</output></span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" oninput="flowParam('${key}',this.value,this)"></label>`;
    const szNow=(typeof cobjSize==="function"&&cobjSize(c.type,c.size))||{};
    let mech="";
-   if(c.type==="rough"||c.type==="pump"){
-    const bp=numv(c.boomPct,c.type==="pump"?62:55),bl=(szNow.boomMin!=null&&szNow.boomMax!=null)?(szNow.boomMin+(szNow.boomMax-szNow.boomMin)*bp/100):null;
-    mech=`<div class="fp-mech"><small>動かす</small>
+   const rc=typeof cobjReach==="function"?cobjReach(c):null;
+   const reachTxt=rc?`<div class="fp-reach" id="fpReach">${reachLine(c,rc)}</div>`:"";
+   if(c.type==="rough"){
+    const bp=numv(c.boomPct,55),bl=(szNow.boomMin!=null&&szNow.boomMax!=null)?(szNow.boomMin+(szNow.boomMax-szNow.boomMin)*bp/100):null;
+    mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
-     ${sl("ブームを伸ばす"+(bl!=null?`（約${bl.toFixed(1)}m）`:""),"boomPct",bp,0,100,1,"%")}
-     ${sl("起伏（ブーム角度）","boomAngle",numv(c.boomAngle,c.type==="pump"?48:42),5,80,1,"°")}
-     ${sl("アウトリガー張出し","outPct",numv(c.outPct,c.type==="pump"?85:70),0,100,5,"%")}</div>`;
+     ${sl("ブームを伸ばす"+(bl!=null?`<em id="fpLen">（${bl.toFixed(1)}m）</em>`:""),"boomPct",bp,0,100,1,"%")}
+     ${sl("起伏（ブーム角度）","boomAngle",numv(c.boomAngle,42),numv(szNow.angMin,0),numv(szNow.angMax,80),1,"°")}
+     ${sl("アウトリガー張出し"+(szNow.out?`（最大${szNow.out}m）`:""),"outPct",numv(c.outPct,70),0,100,5,"%")}</div>`;
+   }else if(c.type==="pump"){
+    mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
+     ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
+     ${sl("ブームを広げる（折りたたみ→展開）","boomPct",numv(c.boomPct,62),0,100,1,"%")}
+     ${sl("1段目の起伏","boomAngle",numv(c.boomAngle,48),0,90,1,"°")}
+     ${sl("アウトリガー張出し"+(szNow.out?`（前 最大${szNow.out}m）`:""),"outPct",numv(c.outPct,85),0,100,5,"%")}</div>`;
    }else if(c.type==="towercrane"){
     const sp=typeof craneSpec==="function"?craneSpec(c.size):{};
-    mech=`<div class="fp-mech"><small>動かす</small>
+    mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("ジブ旋回","jibRy",((numv(c.jibRy,0)%360)+360)%360,0,359,1,"°")}
+     ${sp.mast==="mini"?"":sl("ジブ起伏（角度）","jibAng",numv(c.jibAng,30),15,80,1,"°")}
      ${sl("設置高さ","h",numv(c.h,sp.selfH||20),sp.selfH||10,sp.maxInstallH||51,.5," m")}</div>`;
+   }else if(c.type==="backhoe"){
+    mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
+     ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
+     ${sl("ブーム上げ","boomAngle",numv(c.boomAngle,25),-20,60,1,"°")}
+     ${sl("アームを伸ばす","armPct",numv(c.armPct,55),0,100,1,"%")}</div>`;
    }else if(c.type==="lsev"){
     mech=`<div class="fp-mech"><small>動かす</small>${sl("搬器の高さ","carPct",numv(c.carPct,45),8,92,1,"%")}</div>`;
    }
+   const srcSpec=c.type==="towercrane"&&typeof craneSpec==="function"?craneSpec(c.size):szNow;
+   if(srcSpec&&srcSpec.src)mech+=`<p class="fp-src">寸法の出典：${esc(srcSpec.src)}</p>`;
    selHtml=`<div class="fp-sel"><div class="fp-sel-h"><b>${esc(t.label)}</b><button aria-label="選択を解除" onclick="flowDeselect()">×</button></div>
     <p>3Dで<b>ドラッグ＝移動</b>。細かい位置は矢印で（0.5m）。</p>
     <div class="fp-pad"><button aria-label="左へ" onclick="flowNudge('x',-1)">←</button><button aria-label="奥へ" onclick="flowNudge('z',-1)">↑</button><button aria-label="手前へ" onclick="flowNudge('z',1)">↓</button><button aria-label="右へ" onclick="flowNudge('x',1)">→</button>

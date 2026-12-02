@@ -77,24 +77,24 @@ const _U_DEFAULT=JSON.stringify(U);  // 新規案件用の初期状態（テン�
 //  各クラス: {key,label, w全幅, d全長, h全高, out アウトリガー張出幅(m,任意), tail テールスイング半径(m,任意), work 作業半径(m,任意)}
 const COBJ_TYPES={
  mixer:{label:"ミキサー車（生コン）",color:0x5A7FAE,sizes:[
-   {key:"3t",label:"3t（小型）",w:2.0,d:5.8,h:2.8},
-   {key:"8t",label:"8t（中型）",w:2.5,d:7.5,h:3.5},
-   {key:"10t",label:"10t（大型）",w:2.5,d:8.5,h:3.6},
+   {key:"3t",label:"4t車・ドラム3.0m³（KYB）",w:2.195,d:5.84,h:3.02,src:"KYB ミキサ総合カタログ"},
+   {key:"8t",label:"中型・ドラム4.4m³（KYB）",w:2.30,d:6.40,h:3.20,src:"KYB ミキサ総合カタログ"},
+   {key:"10t",label:"大型10t・4.4m³積（KYB）",w:2.49,d:7.91,h:3.72,src:"KYB ミキサ総合カタログ（ドラム8.7m³）"},
  ]},
  truck:{label:"トラック（ダンプ/平）",color:0x9AA2AF,sizes:[
    {key:"2t",label:"2t",w:1.9,d:4.7,h:2.2},
-   {key:"4t",label:"4t",w:2.2,d:6.2,h:2.6},
-   {key:"10t",label:"10t",w:2.5,d:8.5,h:3.2},
+   {key:"4t",label:"4tダンプ（極東 DD04-351R）",w:2.19,d:5.415,h:2.48,src:"極東開発 フラッティゲート カタログ"},
+   {key:"10t",label:"10tダンプ（極東 DD10-551R）",w:2.49,d:7.63,h:3.46,src:"極東開発 フラッティゲート カタログ"},
    {key:"semi",label:"セミトレーラー",w:2.5,d:16.5,h:3.8},
  ]},
  rough:{label:"ラフタークレーン",color:0xE8B820,sizes:[
    {key:"10t",label:"10t級（概略）",w:2.2,d:7.7,h:3.1,out:4.2,tail:3.0,work:16,boomMin:7,boomMax:23},
-   {key:"13t",label:"13t級（概略）",w:2.3,d:8.5,h:3.2,out:4.6,tail:3.2,work:18,boomMin:7.5,boomMax:28},
+   {key:"13t",label:"TADANO GR-130N（13t）",w:2.0,d:7.59,h:2.815,out:4.7,tail:1.5,work:22.5,boomMin:5.3,boomMax:23.8,angMin:-3,angMax:82,secs:6,track:1.68,axleZ:[-1.375,1.375],tyreR:.55,cap:"13.0t×1.5m",src:"タダノ GR-130N 仕様書（2021）／作業半径・尾部は2017年カタログ旧仕様"},
    {key:"16t",label:"16t級（概略）",w:2.4,d:9.0,h:3.2,out:5.0,tail:3.3,work:21,boomMin:8,boomMax:31},
    {key:"20t",label:"20t級（概略）",w:2.5,d:9.7,h:3.3,out:5.4,tail:3.5,work:24,boomMin:8.5,boomMax:33},
-   {key:"25t",label:"25t級（概略）",w:2.75,d:11.5,h:3.4,out:5.8,tail:3.7,work:26,boomMin:9,boomMax:35},
+   {key:"25t",label:"TADANO GR-250N（25t）",w:2.62,d:11.53,h:3.475,out:6.6,tail:3.7,work:27.9,boomMin:9.35,boomMax:30.5,angMin:0,angMax:84,secs:5,track:2.17,axleZ:[-1.94,1.94],tyreR:.68,cap:"25.0t×3.5m",src:"タダノ GR-250N 仕様書（2019）／尾部旋回は目安"},
    {key:"35t",label:"35t級（概略）",w:2.75,d:11.8,h:3.5,out:6.4,tail:4.0,work:30,boomMin:9.5,boomMax:37},
-   {key:"50t",label:"50t級（概略）",w:3.0,d:12.5,h:3.6,out:7.0,tail:4.2,work:34,boomMin:10,boomMax:40},
+   {key:"50t",label:"TADANO GR-500N（50t）",w:2.78,d:12.6,h:3.745,out:7.0,tail:4.2,work:33.0,boomMin:9.6,boomMax:37.0,angMin:0,angMax:84,secs:5,track:2.33,axleZ:[-3.05,-1.55,3.05],tyreR:.72,cap:"50.0t×2.3m",src:"タダノ GR-500N 仕様書／尾部旋回は目安"},
    {key:"60t",label:"60t級（概略）",w:3.0,d:13.0,h:3.7,out:7.4,tail:4.4,work:37,boomMin:10.5,boomMax:44},
    {key:"70t",label:"70t級（概略）",w:3.0,d:13.5,h:3.7,out:7.8,tail:4.5,work:40,boomMin:11,boomMax:47},
    {key:"80t",label:"80t級（概略）",w:3.0,d:14.0,h:3.8,out:8.0,tail:4.7,work:43,boomMin:11.5,boomMax:50},
@@ -104,13 +104,14 @@ const COBJ_TYPES={
  ]},
  pump:{label:"コンクリポンプ車",color:0x4F7CC4,sizes:[
    {key:"s2t",label:"小型(2t)・ブーム16m級",w:2.0,d:6.5,h:3.2,out:4.0,work:16,boomMin:5,boomMax:16},
-   {key:"m4t",label:"中型(4t)・ブーム24m級",w:2.3,d:9.0,h:3.6,out:5.2,work:24,boomMin:7,boomMax:24},
-   {key:"l8t",label:"大型(8t)・ブーム32m級",w:2.5,d:11.5,h:3.8,out:6.4,work:32,boomMin:9,boomMax:32},
+   {key:"m4t",label:"極東 PY115A-26B（8t車級・26m）",w:2.49,d:9.8,h:3.5,out:5.43,outRear:2.2,work:21.8,boomMin:21.8,boomMax:21.8,maxH:25.8,src:"極東開発 PY115A-26B カタログ"},
+   {key:"l8t",label:"極東 PY120B-26D（17t級・26m）",w:2.49,d:9.46,h:3.5,out:5.43,outRear:2.3,work:21.7,boomMin:21.7,boomMax:21.7,maxH:25.7,src:"極東開発 PY120B-26D カタログ"},
+   {key:"x39",label:"極東 PY165-39（大型・39m）",w:2.49,d:11.98,h:3.56,out:7.85,outRear:7.85,work:34.5,boomMin:34.5,boomMax:34.5,maxH:38.3,segs:5,src:"極東開発 PY165-39 カタログ（水平到達は最大地上高からの目安）"},
  ]},
  backhoe:{label:"バックホウ（ユンボ）",color:0xE8731A,sizes:[
    {key:"01",label:"0.1m³(ミニ)",w:1.7,d:3.8,h:2.6,tail:1.4,work:5},
-   {key:"02",label:"0.2m³",w:2.0,d:5.2,h:2.9,tail:1.7,work:6.5},
-   {key:"045",label:"0.45m³",w:2.5,d:7.0,h:3.0,tail:2.2,work:9},
+   {key:"02",label:"0.28m³（コマツ PC78US-10）",w:2.33,d:5.77,h:2.73,tail:1.39,work:6.38,crawlerL:2.84,tumbler:2.235,gauge:1.87,shoe:.45,boomL:3.71,armL:1.65,digD:4.1,src:"コマツ PC78US-10 仕様書"},
+   {key:"045",label:"0.45m³（コマツ PC128US-10）",w:2.49,d:7.26,h:2.85,tail:1.48,work:8.23,crawlerL:3.605,tumbler:2.88,gauge:1.99,shoe:.5,boomL:4.6,armL:2.5,digD:5.405,src:"コマツ PC128US-10 仕様書"},
    {key:"08",label:"0.8m³",w:2.9,d:9.5,h:3.3,tail:2.8,work:11},
  ]},
  found:{label:"基礎・解体機械",color:0xD06A2A,sizes:[
@@ -133,7 +134,7 @@ const COBJ_TYPES={
  ]},
  towercrane:{label:"タワークレーン（追加）",color:0xF2A33C,sizes:[
    {key:"JCL015",label:"JCL015Ⅱ",w:2.5,d:2.5,h:14.3},
-   {key:"JCL015_H",label:"JCL015Ⅱ 高自立",w:2.2,d:2.2,h:26.5},
+   {key:"JCL015_H",label:"北川 JCL015Ⅱ 高自立（自立ポール）",w:2.2,d:2.2,h:25.5},
    {key:"JCL021",label:"JCL021C・Ⅱ",w:2.8,d:2.8,h:14.4},
    {key:"JCL022",label:"JCL022Ⅱ",w:3.0,d:3.0,h:30.5},
  ]},
@@ -153,7 +154,7 @@ const COBJ_TYPES={
    {key:"h24",label:"マスト24m（〜7階・積載500kg）",w:1.4,d:2.0,h:24},
  ]},
  lsev:{label:"ロングスパンEV",color:0x4A6A9A,sizes:[
-   {key:"h20",label:"マスト20m（〜6階）",w:3.2,d:5.0,h:20},
+   {key:"h20",label:"マスト20m（〜6階）・800kg級",w:3.2,d:5.0,h:20},
    {key:"h32",label:"マスト32m（〜10階）",w:3.2,d:5.0,h:32},
    {key:"h45",label:"マスト45m（〜14階）",w:3.2,d:5.0,h:45},
  ]},
@@ -238,7 +239,7 @@ const CRANE_SPECS={
  JCL040:{label:"昭和 JCL040Ⅱ（ジブ40m/1.0t）",jib:40,work:40,cap:1.0,tail:5.8},
  // 円筒マスト・高自立タイプ（北川鉄工所カタログ）：φ457〜610の丸マスト、ベース小、尾部短い
  JCL012C_H:{label:"北川 JCL012C高自立（ジブ12m/1.0t・自立19.5m・丸マスト）",jib:12,work:12,cap:1.0,tail:2.0,mast:"tube",selfH:19.5,base:3.5},
- JCL015_H:{label:"北川 JCL015高自立（ジブ15m/1.0t・自立26.5m・丸マスト）",jib:15,work:15,cap:1.0,tail:3.0,mast:"tube",selfH:26.5,maxInstallH:51,maxLift:63,base:2.2},
+ JCL015_H:{label:"北川 JCL015Ⅱ高自立（ジブ15m/1.0t・自立25.5m・丸マスト）",jib:15,work:15,cap:1.0,tail:3.0,mast:"tube",selfH:25.5,maxInstallH:51,maxLift:63,base:2.2,src:"北川鉄工所 製品ページ（揚程・設置高さ）／自立高さ・作業半径はレンタル会社資料／マスト径・尾部は目安"},
  // 枠組足場上に自立する小型ジブクレーン（日工カタログ）
  NSA406A:{label:"日工 スリングエース NSA406A（ブーム6m/0.4t・全高10.6m）",jib:6,work:6,cap:0.4,tail:0.75,mast:"mini",selfH:10.6,base:0.9},
 };
@@ -1547,7 +1548,8 @@ function rebuild(){
   const seld=(U.sel==="co:"+i)||grouped;
   const col=warn?0xD64545:(seld?0x4B82FF:t.color);
   const baseMat=L?new THREE.MeshBasicMaterial({color:0xffffff}):new THREE.MeshLambertMaterial({color:col});
-  if(c.type==="towercrane"){
+  const _mdl=(typeof window.cobjModel==="function")?window.cobjModel(cg,c,sz,{w,d,hgt,L,warn,seld,baseMat}):false; /* v69 models.js：カタログ寸法の詳細モデル（falseなら従来モデル） */
+  if(_mdl){}else if(c.type==="towercrane"){
    const spec=craneSpec(c.size), mastH=Math.max(spec.selfH||8,Math.min(spec.maxInstallH||63,hgt));
    const cm=L?baseMat:new THREE.MeshLambertMaterial({color:seld?0x4B82FF:0xF2A33C});
    const dark=L?baseMat:new THREE.MeshLambertMaterial({color:0x2B3037});
@@ -1873,7 +1875,7 @@ function rebuild(){
    const body=new THREE.Mesh(new THREE.BoxGeometry(w,hgt,d),baseMat);body.position.y=hgt/2;body.castShadow=!L;cg.add(body);
   }
   // ───── 干渉チェックガイド（重機選択時・画像出力時は非表示）─────
-  if(seld&&!L&&!U._exporting){
+  if(seld&&!L&&!U._exporting&&_mdl!=="own"){
    const ringMat=(cc,op)=>new THREE.MeshBasicMaterial({color:cc,transparent:true,opacity:op,side:THREE.DoubleSide});
    // A. アウトリガー張出（現在の張出率を反映）
    if(sz.out){const pct=Math.max(0,Math.min(100,numv(c.outPct,100)))/100,ow=w+(Math.max(w,sz.out)-w)*pct,od=Math.max(d*.75,w);
