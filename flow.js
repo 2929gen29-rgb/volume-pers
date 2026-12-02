@@ -23,7 +23,7 @@ const SIDE=()=>isNarrow()?"下":"左";
 
 /* ───────── 入口・出口 ───────── */
 function flowStart(step){
- FLOW.on=true;FLOW.step=step||0;FLOW.err="";FLOW.align={pts:[]};FLOW.trace="site";FLOW.src="";FLOW.cal={on:false,pts:[],done:false,unit:"mm"};
+ FLOW.on=true;FLOW.step=step||0;FLOW.err="";FLOW.allowOldTemp=false;FLOW.align={pts:[]};FLOW.trace="site";FLOW.src="";FLOW.cal={on:false,pts:[],done:false,unit:"mm"};
  document.body.classList.add("flow");
  if(typeof setLeftPanelCollapsed==="function")setLeftPanelCollapsed(true);
  enterStep(FLOW.step);
@@ -228,7 +228,7 @@ window.flowCalApply=()=>{
 /* ───────── 仮設：道具箱からミニカーを出すように置く ───────── */
 const TOOLS=[
  {k:"fence",label:"仮囲い",sub:"敷地に沿って",c:"#8C98A8",ic:"M3 17V8l2-1 2 1v9M9 17V8l2-1 2 1v9M15 17V8l2-1 2 1v9M2 12h19"},
- {k:"towercrane",label:"タワークレーン",sub:"JCL015",c:"#D9641E",ic:"M8 21V4M3 6h16M8 4l10 2M8 8l-3-2M12 6v3"},
+ {k:"towercrane",label:"タワークレーン",sub:"自立ポール",c:"#D9641E",ic:"M8 21V4M3 6h16M8 4l10 2M8 8l-3-2M12 6v3"},
  {k:"lsev",label:"ロングスパンEV",sub:"荷揚げ",c:"#4A7CC9",ic:"M7 3v18M15 3v18M7 8h8M7 13h8M7 18h8"},
  {k:"komalift",label:"コマリフト",sub:"小型荷揚げ",c:"#4A7CC9",ic:"M9 21V6M9 6h8l-2 3h-6M9 14h6"},
  {k:"rough",label:"ラフター",sub:"25t級",c:"#E8B820",ic:"M2 17h12l2-3h4v3M5 17v1.5M15 17v1.5M10 14L19 4"},
@@ -250,7 +250,7 @@ function placeTool(k,x,z){
  }
  if(!U.tw.mode||U.tw.mode==="plan")U.tw.mode="build";
  const n=(U.cobj||[]).length;
- if(k==="towercrane"&&typeof addTowerCrane==="function")addTowerCrane();else addCO(k);
+ if(k==="towercrane"&&typeof addTowerCrane==="function")addTowerCrane("JCL015_H");else addCO(k);
  if((U.cobj||[]).length>n){
   const i=U.cobj.length-1,c=U.cobj[i];
   if(x!=null&&z!=null){c.x=+x.toFixed(2);c.z=+z.toFixed(2);}
@@ -291,6 +291,18 @@ document.addEventListener("pointerup",(e)=>{
  endToolDrag();
 },true);
 document.addEventListener("pointercancel",endToolDrag,true);
+window.flowParam=(key,v,el)=>{
+ const i=selCoIndex();if(i<0)return;
+ if(key==="h"&&typeof setCOHeight==="function")setCOHeight(i,v);else if(typeof setCOParam==="function")setCOParam(i,key,v);
+ const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(key==="h"?" m":/Ry/.test(key)||key==="boomAngle"?"°":"%");}
+ if(key==="boomPct")renderFlow(true);
+};
+window.flowPhase=(m)=>{
+ if(m==="plan"&&(U.cobj||[]).length)FLOW.err="";
+ if(typeof setMode==="function")setMode(m);else{U.tw.mode=m;rebuild();}
+ setTimeout(()=>renderFlow(true),50);
+};
+window.flowOldTemp=()=>{FLOW.allowOldTemp=true;flowExit("仮設");};
 window.flowNudge=(f,a)=>{if(typeof inspectorNudge==="function")inspectorNudge(f,a);renderFlow(true);};
 window.flowSize=(key)=>{const i=selCoIndex();if(i>=0&&typeof setCOSize==="function")setCOSize(i,key);renderFlow(true);};
 window.flowDup=()=>{if(typeof duplicateSel==="function")duplicateSel();renderFlow(true);};
@@ -536,11 +548,29 @@ function panelHtml(){
   let selHtml="";
   if(c&&t){
    const sizes=(t.sizes||[]).length>1?`<label class="fp-field fp-inline"><span>大きさ</span><select onchange="flowSize(this.value)">${t.sizes.map(z=>`<option value="${esc(z.key)}" ${z.key===c.size?"selected":""}>${esc(z.label)}</option>`).join("")}</select></label>`:"";
+   const sl=(label,key,val,min,max,step,unit)=>`<label class="fp-sl"><span>${label}<output class="mono">${(+val).toFixed(step<1?1:0)}${unit||""}</output></span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" oninput="flowParam('${key}',this.value,this)"></label>`;
+   const szNow=(typeof cobjSize==="function"&&cobjSize(c.type,c.size))||{};
+   let mech="";
+   if(c.type==="rough"||c.type==="pump"){
+    const bp=numv(c.boomPct,c.type==="pump"?62:55),bl=(szNow.boomMin!=null&&szNow.boomMax!=null)?(szNow.boomMin+(szNow.boomMax-szNow.boomMin)*bp/100):null;
+    mech=`<div class="fp-mech"><small>動かす</small>
+     ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
+     ${sl("ブームを伸ばす"+(bl!=null?`（約${bl.toFixed(1)}m）`:""),"boomPct",bp,0,100,1,"%")}
+     ${sl("起伏（ブーム角度）","boomAngle",numv(c.boomAngle,c.type==="pump"?48:42),5,80,1,"°")}
+     ${sl("アウトリガー張出し","outPct",numv(c.outPct,c.type==="pump"?85:70),0,100,5,"%")}</div>`;
+   }else if(c.type==="towercrane"){
+    const sp=typeof craneSpec==="function"?craneSpec(c.size):{};
+    mech=`<div class="fp-mech"><small>動かす</small>
+     ${sl("ジブ旋回","jibRy",((numv(c.jibRy,0)%360)+360)%360,0,359,1,"°")}
+     ${sl("設置高さ","h",numv(c.h,sp.selfH||20),sp.selfH||10,sp.maxInstallH||51,.5," m")}</div>`;
+   }else if(c.type==="lsev"){
+    mech=`<div class="fp-mech"><small>動かす</small>${sl("搬器の高さ","carPct",numv(c.carPct,45),8,92,1,"%")}</div>`;
+   }
    selHtml=`<div class="fp-sel"><div class="fp-sel-h"><b>${esc(t.label)}</b><button aria-label="選択を解除" onclick="flowDeselect()">×</button></div>
     <p>3Dで<b>ドラッグ＝移動</b>。細かい位置は矢印で（0.5m）。</p>
     <div class="fp-pad"><button aria-label="左へ" onclick="flowNudge('x',-1)">←</button><button aria-label="奥へ" onclick="flowNudge('z',-1)">↑</button><button aria-label="手前へ" onclick="flowNudge('z',1)">↓</button><button aria-label="右へ" onclick="flowNudge('x',1)">→</button>
      <button aria-label="左に15度回す" onclick="flowNudge('ry',-15)">↺15°</button><button aria-label="右に15度回す" onclick="flowNudge('ry',15)">15°↻</button></div>
-    ${sizes}<div class="fp-2"><button class="fp-secondary" onclick="flowDup()">複製</button><button class="fp-secondary danger" onclick="flowDel()">削除</button></div></div>`;
+    ${sizes}${mech}<div class="fp-2"><button class="fp-secondary" onclick="flowDup()">複製</button><button class="fp-secondary danger" onclick="flowDel()">削除</button></div></div>`;
   }else if(U.sel==="fence"){
    selHtml=`<div class="fp-sel"><div class="fp-sel-h"><b>仮囲い</b><button aria-label="選択を解除" onclick="flowDeselect()">×</button></div><p>敷地の形に沿って設置しました。角の点はドラッグで動かせます。</p>
     <div class="fp-2"><button class="fp-secondary" onclick="snapshot();U.tw.fence=false;U.sel=null;rebuild();renderFlow(true)">仮囲いを外す</button><button class="fp-secondary" onclick="flowDeselect()">閉じる</button></div></div>`;
@@ -550,12 +580,15 @@ function panelHtml(){
   const tiles=TOOLS.map(it=>`<button class="tb-item" data-k="${it.k}" data-label="${esc(it.label)}" title="ドラッグで3Dへ／クリックで画面中央に置く">
     <span class="tb-pic" style="--tc:${it.c}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="${it.ic}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <b>${it.label}</b>${it.sub?`<small>${it.sub}</small>`:""}</button>`).join("");
+  const PH=[["demo","解体"],["retain","山留め"],["pile","杭"],["steel","鉄骨"],["build","躯体"],["plan","完成"]];
+  const phase=`<div class="fp-field"><span>工程（いつの状態に置くか）</span><div class="fp-phase" role="group" aria-label="工程">${PH.map(([k2,l])=>`<button class="${U.tw.mode===k2?"on":""}" onclick="flowPhase('${k2}')">${l}</button>`).join("")}</div></div>`;
   return head("仮設と重機を置く","道具箱から3D画面へドラッグして置きます（クリックでも画面の中央に置けます）。置いた物はタップで選んで動かします。")+
-   selHtml+
+   phase+selHtml+
    `<div class="tb-grid" role="list" aria-label="道具箱">${tiles}</div>
     <div class="fp-checks"><span>判定（目安）</span>${checks.length?checks.map(x=>`<div class="fc ${x.lv}"><em>${lvName[x.lv]||x.lv}</em><b>${esc(x.label)}</b><small class="mono">${esc(x.val||"")}</small></div>`).join(""):`<div class="fc ok"><em>OK</em><b>要検討の項目はありません</b></div>`}</div>
     ${err}<div class="fp-grow"></div>
-   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(6)">検討シートへ →<small>判定と画像をA4にまとめる（従来の画面）</small></button></div>`;
+   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(6)">検討シートへ →<small>判定と画像をA4にまとめる（従来の画面）</small></button>
+    <button class="fp-link" onclick="flowOldTemp()">仮囲いの高さ・足場・構台などの詳細設定（従来の画面）</button></div>`;
  }
  return "";
 }
@@ -592,6 +625,22 @@ function renderFlow(force){
  const ht=hintText();if(h.textContent!==ht)h.textContent=ht;h.style.display=ht?"":"none";
 }
 window.renderFlow=renderFlow;
+/* 従来画面の「仮設」に入ったら、道具箱の画面（フローの6/7）に統一する。詳細設定へ明示的に出た時だけ従来の仮設タブを使う */
+document.addEventListener("click",(e)=>{
+ if(FLOW.on)return;
+ const g=e.target.closest&&e.target.closest('#panel [data-group="3"]');
+ if(!g)return;
+ if(FLOW.allowOldTemp){return;}
+ e.preventDefault();e.stopPropagation();
+ flowStart(5);
+},true);
+const _openSheet=window.openSheet;
+if(typeof _openSheet==="function"){
+ window.openSheet=function(kind){
+  if(kind==="catalog"&&!FLOW.on&&!FLOW.allowOldTemp){flowStart(5);return;}
+  return _openSheet.apply(this,arguments);
+ };
+}
 /* スマホ：パネルは下から引き出すシート。指で好きな高さに、勢いよく離すと3段（ちょい見せ／半分／全体）に吸い付き、高さは覚える */
 const SHEET_KEY="bimgen_flow_sheet_h";
 function sheetSnaps(){const H=innerHeight;return [150,Math.round(H*.5),Math.round(H-70)];}
@@ -617,7 +666,7 @@ function restoreSheet(){let h=NaN;try{h=+localStorage.getItem(SHEET_KEY);}catch(
 setInterval(()=>{
  if(!FLOW.on)return;
  const pi=U.polyInput||{},c=U.under&&U.under._crop;
- const s=[FLOW.step,FLOW.trace,pi.on?1:0,(pi.pts||[]).length,(U.site.poly||[]).length,(U.blocks||[]).length,(U.roads||[]).length,c?(c.on?1:0)+(c.a?1:0):"-",!!(U.under&&U.under.tex),U.under&&U.under.page,U.moveLayers?1:0,_cropped()?1:0,U.sel||"",(U.cobj||[]).map(c=>c.x+","+c.z+","+c.ry+","+c.size).join(";"),U.tw.fence?1:0,FLOW.cal.on?1:0,FLOW.cal.pts.length].join("|");
+ const s=[FLOW.step,FLOW.trace,pi.on?1:0,(pi.pts||[]).length,(U.site.poly||[]).length,(U.blocks||[]).length,(U.roads||[]).length,c?(c.on?1:0)+(c.a?1:0):"-",!!(U.under&&U.under.tex),U.under&&U.under.page,U.moveLayers?1:0,_cropped()?1:0,U.sel||"",(U.cobj||[]).map(c=>c.x+","+c.z+","+c.ry+","+c.size).join(";"),U.tw.fence?1:0,U.tw.mode,FLOW.cal.on?1:0,FLOW.cal.pts.length].join("|");
  if(s!==FLOW.sig){FLOW.sig=s;renderFlow(false);}
 },250);
 // Esc：なぞり・切り取り・2点選択の取り消し

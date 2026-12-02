@@ -2449,3 +2449,12 @@ body.flow-dragging,body.flow-dragging *{cursor:grabbing!important}
   #flowpanel .tb-pic{width:40px;height:40px}
   #flowhint{top:62px;left:50%;max-width:calc(100vw - 24px);font-size:13px;padding:8px 14px;white-space:normal;text-align:center}
 }
+/* v68: 工程切替・重機の可動（旋回・伸縮・起伏） */
+#flowpanel .fp-phase{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;background:var(--fl-bg);padding:3px;border-radius:10px}
+#flowpanel .fp-phase button{height:34px;border:0;border-radius:8px;background:transparent;font:500 12px "Noto Sans JP",sans-serif;color:var(--fl-mut);cursor:pointer;padding:0}
+#flowpanel .fp-phase button.on{background:#fff;color:var(--fl-ink);font-weight:700;box-shadow:0 1px 3px rgba(19,33,58,.15)}
+#flowpanel .fp-mech{display:flex;flex-direction:column;gap:8px;border-top:1px solid #D6E1F3;padding-top:10px}
+#flowpanel .fp-mech>small{font:600 11px "IBM Plex Mono",monospace;color:var(--fl-blue);letter-spacing:.06em}
+#flowpanel .fp-sl{gap:2px}
+#flowpanel .fp-sl>span{font-size:12.5px;font-weight:700}
+#flowpanel .fp-sl output{font-size:12.5px;color:var(--fl-mut)}

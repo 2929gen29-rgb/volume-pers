@@ -2881,7 +2881,7 @@ window.addCO=(type)=>{if(type==="pileaux"&&U.tw.mode!=="pile"){U.tw.mode="pile";
  if(type==="towercrane")obj.jibRy=0;
  if(type==="lsev")obj.carPct=45;
  U.cobj.push(obj);U.sel="co:"+(U.cobj.length-1);rebuild();renderPanel();focusSelectionCamera(U.sel,{duration:220});};
-window.addTowerCrane=(model="JCL015")=>{snapshot();const t=COBJ_TYPES.towercrane,sz=t.sizes.find(s=>s.key===model)||t.sizes[0],spec=craneSpec(sz.key);
+window.addTowerCrane=(model="JCL015_H")=>{snapshot();const t=COBJ_TYPES.towercrane,sz=t.sizes.find(s=>s.key===model)||t.sizes[0],spec=craneSpec(sz.key);
  const i=(U.cobj||[]).filter(c=>c.type==="towercrane").length,a=placementAnchor(2);
  const bx=U.site.active===false?a.x:numv(U.tw.craneX,0),bz=U.site.active===false?a.z:numv(U.tw.craneZ,0);
  U.cobj.push({type:"towercrane",size:sz.key,x:bx+i*4,z:bz,w:sz.w,d:sz.d,h:spec.selfH||sz.h,ry:numv(U.tw.craneRot,0),phase:(U.tw.mode==="steel"?"steel":"build")});
@@ -3206,6 +3206,7 @@ function renderPanel(){
  if(U.tab==="下敷き"){
   h=`<div class="hint" style="margin:0 0 8px">配置図・設計概要図の<b>PDFまたは画像</b>を敷地に下敷き表示。視点「真上(配置)」で縮尺と位置を合わせ、ブロックを重ねます。</div>
   <input type="file" accept="application/pdf,image/*" style="font-size:11px;width:100%;margin-bottom:8px" onchange="loadUnderFile(this.files[0])">
+  ${(document.body.classList.contains("simple")||innerWidth<=820)?`<label class="addbtn" style="display:block;text-align:center;margin-bottom:8px">📷 カメラで図面を撮る（寸法の数字が写るように）<input type="file" accept="image/*" capture="environment" style="display:none" onchange="loadUnderFile(this.files[0])"></label>`:""}
   <div style="background:rgba(242,163,60,.09);border:1px solid rgba(242,163,60,.35);border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:11px;line-height:1.7">
    <b>地図のスクショから道路を起こす手順</b><br>① 地図（Googleマップ等）を<b>スケールバーが写るように</b>スクショして上から読み込む<br>② 下の「2点で縮尺を合わせる」で、スケールバーの両端をクリック → その長さ（例 20m）を入力<br>③ 上部の道具「🛣 道路」で、地図の道路の中心をなぞる → 幅員を入れる<br>④ 「▭ 敷地」「🏢 建物」も同じ地図の上でなぞる<br><span style="color:var(--mut)">※スクショ利用は社内検討用に限り、資料に載せる場合は出典の扱いに注意</span></div>
   <div style="background:rgba(46,111,190,.06);border:1px solid rgba(46,111,190,.25);border-radius:10px;padding:9px 11px;margin-bottom:8px">
