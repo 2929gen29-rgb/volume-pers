@@ -23,7 +23,7 @@ const SIDE=()=>isNarrow()?"下":"左";
 
 /* ───────── 入口・出口 ───────── */
 function flowStart(step){
- FLOW.on=true;FLOW.step=step||0;FLOW.err="";FLOW.allowOldTemp=false;FLOW.align={pts:[]};FLOW.trace="site";FLOW.src="";FLOW.cal={on:false,pts:[],done:false,unit:"mm"};
+ FLOW.on=true;FLOW.step=step||0;FLOW.err="";FLOW.allowOldTemp=false;FLOW.allowOldCheck=false;FLOW.align={pts:[]};FLOW.trace="site";FLOW.src="";FLOW.cal={on:false,pts:[],done:false,unit:"mm"};
  document.body.classList.add("flow");
  if(typeof setLeftPanelCollapsed==="function")setLeftPanelCollapsed(true);
  enterStep(FLOW.step);
@@ -60,7 +60,6 @@ window.v4NewProject=()=>{
 function goStep(i){
  if(!FLOW.on)return;
  i=Math.max(0,Math.min(STEPS.length-1,i));
- if(i>=6){flowExit("検討");return;}
  if(STEPS[FLOW.step].key==="draw"&&i>FLOW.step&&needCal()&&!FLOW.cal.done){FLOW.err="先に寸法合わせをしてください（写真や地図なしの図面は縮尺が分からないため）。";startCal();renderFlow(true);return;}
  leaveStep(FLOW.step);
  FLOW.step=i;FLOW.err="";
@@ -70,7 +69,7 @@ window.flowGo=goStep;
 function leaveStep(i){
  const k=STEPS[i].key;
  if(k==="draw"){if(U.under&&U.under._crop)U.under._crop=null;FLOW.cal.on=false;clearCal();}
- if(k==="temp"){U.sel=null;}
+ if(k==="temp"||k==="check"){U.sel=null;}
  if(k==="align"){FLOW.align={pts:[]};clearMarkers();}
  if(k==="map")clearPin();
  if(k==="trace"&&U.polyInput&&U.polyInput.on){U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;}
@@ -95,6 +94,12 @@ function enterStep(i){
   if(U.photo)U.photo.show=true;
   if(U.under&&U.under.tex)U.under.opacity=Math.min(numv(U.under.opacity,.5),.45);
   if(!U.tw.mode||U.tw.mode==="plan")U.tw.mode="build";   // 完成フェーズでは仮設を置けないため施工中へ
+  if(typeof view==="function")view("bird",{duration:500});
+ }
+ if(k==="check"){
+  if(U.photo)U.photo.show=true;
+  if(U.under&&U.under.tex)U.under.opacity=Math.min(numv(U.under.opacity,.5),.45);
+  FLOW.ckf=FLOW.ckf||"todo";
   if(typeof view==="function")view("bird",{duration:500});
  }
  if(k==="trace"){
@@ -413,11 +418,113 @@ function hintText(){
   if(!on)return nm+"をなぞり終えました";
   return n<3?`${nm}の角を順にクリック（${n}点）`:"最初の点（光っている点）をクリックすると閉じます";
  }
+ if(k==="check")return U.sel?"選んだ物のまわりに作業半径（青）と尾部旋回（赤）の円を表示中":"判定を確認して、気になる所は「3Dで見る」で確かめてください";
  if(k==="temp"){
   if(document.body.classList.contains("flow-dragging"))return "置きたい場所で指（ボタン）を離す";
   return U.sel?"ドラッグで移動・↺↻で回転。何もない所をクリックで選択解除":"道具箱から3Dへドラッグして置く";
  }
  return "";
+}
+function phaseHtml(label){
+ const PH=[["demo","解体"],["retain","山留め"],["pile","杭"],["steel","鉄骨"],["build","躯体"],["plan","完成"]];
+ return `<div class="fp-field"><span>${label}</span><div class="fp-phase" role="group" aria-label="工程">${PH.map(([k2,l])=>`<button class="${U.tw.mode===k2?"on":""}" onclick="flowPhase('${k2}')">${l}</button>`).join("")}</div></div>`;
+}
+/* ───────── 7 検討：判定を確かめる→3Dで見る→直す→出力 ───────── */
+const LV={ng:{n:"要検討",o:0},warn:{n:"注意",o:1},ok:{n:"OK",o:2},na:{n:"—",o:3}};
+const MECH={rough:1,towercrane:1,pump:1,backhoe:1};
+function checkList(){
+ let cs=[];try{cs=(collectChecks()||[]).filter(Boolean);}catch(e){}
+ return cs.map((c,i)=>Object.assign({i},c)).sort((a,b)=>(LV[a.lv]||LV.na).o-(LV[b.lv]||LV.na).o);
+}
+// 判定ごとの「3Dで見る」「直す」の行き先
+function checkActs(c){
+ const ref=c.ref,lab=String(c.label||""),cat=c.cat;
+ if(ref==="crane")return {see:`flowSee('crane')`,fix:`flowOldTemp()`,fixL:"クレーンの設定（従来の画面）"};
+ if(ref&&/^co:/.test(ref))return {see:`flowSee('${ref}')`,fix:`flowFixObj('${ref}')`,fixL:"仮設の画面で動かす"};
+ if(cat==="施工"){const i=(U.cobj||[]).findIndex(o=>o&&o._warn);return i>=0?{see:`flowSee('co:${i}')`,fix:`flowFixObj('co:${i}')`,fixL:"位置を直す"}:{};}
+ if(cat==="道路使用"){const i=(U.cobj||[]).findIndex(o=>o&&(o.type==="mixer"||o.type==="pump")&&cobjVisibleInPhase(o,U.tw.mode));
+  return {see:i>=0?`flowSee('co:${i}')`:`flowSee('top')`,fix:i>=0?`flowFixObj('co:${i}')`:`flowGo(5)`,fixL:"車両の位置・車種を直す"};}
+ if(cat==="法規")return {see:`flowSee('top')`,fix:`flowGo(0)`,fixL:/限度/.test(lab)?"面積・限度を直す":"限度％を入れる"};
+ if(cat==="地形")return {see:`flowSee('bird')`,fix:`flowOldTab('敷地・地形')`,fixL:"敷地・地形の設定"};
+ return {};
+}
+function reachRows(){
+ return (U.cobj||[]).map((c,i)=>({c,i})).filter(({c})=>c&&MECH[c.type]&&cobjVisibleInPhase(c,U.tw.mode)).map(({c,i})=>{
+  const t=COBJ_TYPES[c.type]||{},sz=cobjSize(c.type,c.size)||{},rc=typeof cobjReach==="function"?cobjReach(c):null;
+  const name=c.type==="towercrane"?((craneSpec(c.size)||{}).label||sz.label||"").replace(/（.*$/,""):(sz.label||"");
+  const over=rc&&rc.max&&rc.reach>rc.max+.05;
+  return `<button class="fr-row${U.sel==="co:"+i?" on":""}" onclick="flowSee('co:${i}')"><span><b>${esc(t.label||c.type)}</b><small>${esc(name)}</small></span>
+   <span class="fr-num">${rc?`<b class="${over?"ng":""}">${rc.reach.toFixed(1)}</b><small>/ ${rc.max!=null?(+rc.max).toFixed(1):"-"} m</small>`:"—"}</span></button>`;}).join("");
+}
+function checkPanel(head,err){
+ const cs=checkList(),f=FLOW.ckf||"todo";
+ const n={ng:cs.filter(c=>c.lv==="ng").length,warn:cs.filter(c=>c.lv==="warn").length,ok:cs.filter(c=>c.lv==="ok").length};
+ const show=cs.filter(c=>f==="all"?true:f==="todo"?(c.lv==="ng"||c.lv==="warn"):c.lv===f);
+ const chip=(k,lab,num)=>`<button class="ck-chip ${k}${f===k||(f==="todo"&&k!=="ok"&&k!=="all")?" on":""}" onclick="flowCkFilter('${k}')"><b>${num}</b><span>${lab}</span></button>`;
+ const cards=show.length?show.map(c=>{const a=checkActs(c);return `<div class="ck-card ${c.lv}">
+   <div class="ck-top"><em>${(LV[c.lv]||LV.na).n}</em><b>${esc(c.label)}</b><span class="mono">${esc(c.val||"")}</span></div>
+   ${c.note?`<p>${esc(c.note)}</p>`:""}
+   ${(a.see||a.fix)?`<div class="ck-acts">${a.see?`<button onclick="${a.see}">3Dで見る</button>`:""}${a.fix?`<button class="fix" onclick="${a.fix}">${esc(a.fixL)} →</button>`:""}</div>`:""}
+  </div>`;}).join(""):`<div class="ck-empty">${f==="todo"?"要検討・注意の項目はありません。":"該当する項目はありません。"}</div>`;
+ const rr=reachRows();
+ const OUT=[["exportSheet()","検討シート","A4・印刷/PDF","M6 3h9l3 3v15H6z M15 3v3h3 M9 11h6 M9 15h6"],["savePNG()","画像","今の3D画面をPNG","M4 6h16v12H4z M4 15l5-4 4 3 3-2 4 3"],["exportIFC()","IFC","GLOOBE・Revitへ","M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9"],["exportOBJ()","OBJ / JSON","3Dモデル・データ","M5 8l7-4 7 4v8l-7 4-7-4z M12 12l7-4 M12 12v8 M12 12L5 8"],["aiPromptMenu()","AIプロンプト","パース生成用の文章","M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"]];
+ const outs=OUT.map(([fn,l,s2,ic],j)=>`<button class="out-item${j===0?" main":""}" onclick="${fn}"><span class="tb-pic" style="--tc:${j===0?"#2F6FE0":"#5B6B82"}"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>${l}</b><small>${s2}</small></button>`).join("");
+ let ojt="";
+ try{const all=Object.entries(OJT_CHECKS).flatMap(([tab,arr])=>arr.map(i=>Object.assign({tab},i)));const done=all.filter(i=>U.ojt&&U.ojt[i.k]).length;
+  ojt=`<details class="fp-ojt"${FLOW._ojtOpen?" open":""} ontoggle="FLOW._ojtOpen=this.open"><summary><span>OJT検討項目</span><b>${done} / ${all.length}</b><i style="--p:${all.length?done/all.length*100:0}%"></i></summary>
+   ${all.map(i=>`<label class="ojt-r${U.ojt&&U.ojt[i.k]?" done":""}"><input type="checkbox" ${U.ojt&&U.ojt[i.k]?"checked":""} onchange="flowOjt('${i.k}',this.checked)"><span>${esc(i.t)}<small>${esc(i.how||"")}　OJT ${esc(i.src||"")}</small></span></label>`).join("")}</details>`;}catch(e){}
+ return head("検討して出力する","判定は目安です。気になる項目は「3Dで見る」で確かめ、「直す」でその画面へ戻れます。終わったら検討シートや画像に出力します。")+
+  phaseHtml("工程（どの時点で判定するか）")+
+  `<div class="ck-sum">${chip("ng","要検討",n.ng)}${chip("warn","注意",n.warn)}${chip("ok","OK",n.ok)}${chip("all","すべて",cs.length)}</div>
+   <div class="ck-list">${cards}</div>
+   ${rr?`<div class="fp-block"><div class="fp-bh"><span>重機の作業半径</span><small>今 / 最大（カタログ）</small></div><div class="fr-list">${rr}</div></div>`:""}
+   <div class="fp-block"><div class="fp-bh"><span>出力</span></div><div class="out-grid">${outs}</div></div>
+   ${ojt}${err}<div class="fp-grow"></div>
+   <div class="fp-actions"><button class="fp-primary" onclick="exportSheet()">検討シートを出力<small>A4横・印刷またはPDFに保存できます</small></button>
+    <button class="fp-link" onclick="flowOldCheck()">従来の検討画面（全項目の一覧）</button></div>`;
+}
+window.flowCkFilter=(k)=>{FLOW.ckf=(FLOW.ckf===k&&k!=="all")?"todo":k;renderFlow(true);};
+window.flowSee=(ref)=>{
+ if(ref==="top"||ref==="bird"){U.sel=null;rebuild();if(typeof view==="function")view(ref,{duration:500});renderFlow(true);return;}
+ U.sel=ref;rebuild();if(typeof focusSelectionCamera==="function")focusSelectionCamera(ref,{duration:420});renderFlow(true);
+};
+window.flowFixObj=(ref)=>{goStep(5);setTimeout(()=>{U.sel=ref;rebuild();if(typeof focusSelectionCamera==="function")focusSelectionCamera(ref,{duration:420});renderFlow(true);},60);};
+window.flowOjt=(k,v)=>{if(typeof toggleOjt==="function")toggleOjt(k,v);renderFlow(true);};
+window.flowOldCheck=()=>{FLOW.allowOldCheck=true;flowExit("検討");};
+window.flowOldTab=(tab)=>{flowExit();const g={"敷地・地形":"2","下敷き":"2","形状":"2","近隣":"2","諸元":"1"}[tab];if(g){U.tabGroup=g;U.tab=tab;renderPanel();renderBar();}};
+/* 揚重の判定（モデルの実寸から計算）：カタログ最大半径の超過・旋回範囲の敷地外・TCと建物の離隔 */
+function sitePolyW(){
+ const dx=numv(U.site.dx,0),dz=numv(U.site.dz,0);
+ if(Array.isArray(U.site.poly)&&U.site.poly.length>=3)return U.site.poly.map(p=>({x:dx+p.x,z:dz+p.z}));
+ const w=posv(U.site.w,25)/2,d=posv(U.site.d,20)/2;return [{x:dx-w,z:dz-d},{x:dx+w,z:dz-d},{x:dx+w,z:dz+d},{x:dx-w,z:dz+d}];
+}
+function inPoly(P,x,z){let r=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)r=!r;}return r;}
+function edgeDist(P,x,z){let m=Infinity;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],vx=b.x-a.x,vz=b.z-a.z,L2=vx*vx+vz*vz||1;let t=((x-a.x)*vx+(z-a.z)*vz)/L2;t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(a.x+vx*t-x,a.z+vz*t-z));}return m;}
+function liftChecks(){
+ const out=[];if(U.site&&U.site.active===false)return out;
+ const P=sitePolyW();
+ // 従来画面で設定したメインのタワークレーン（U.tw.crane）
+ if(U.tw&&U.tw.crane&&U.tw.mode!=="plan"&&typeof craneSpec==="function"){const sp=craneSpec(U.tw.craneModel)||{},R=sp.work||0,x=numv(U.tw.craneX,0),z=numv(U.tw.craneZ,0);
+  if(R>0){const ins=inPoly(P,x,z),ed=edgeDist(P,x,z),over=ins?R-ed:R+ed;
+   if(over>.3)out.push({cat:"揚重",label:"タワークレーン 旋回範囲",val:`半径${R.toFixed(1)}m・敷地外へ最大${over.toFixed(1)}m`,lv:"warn",note:"ジブが隣地・道路の上空を通過→隣地上空の承諾・旋回制限装置の検討",ref:"crane"});}}
+ (U.cobj||[]).forEach((c,i)=>{
+  if(!c||!MECH[c.type]||!cobjVisibleInPhase(c,U.tw.mode))return;
+  const rc=typeof cobjReach==="function"?cobjReach(c):null;if(!rc)return;
+  const t=COBJ_TYPES[c.type]||{},nm=t.label||c.type,ref="co:"+i;
+  if(rc.max&&rc.reach>rc.max+.05)out.push({cat:"揚重",label:`${nm} 作業半径`,val:`${rc.reach.toFixed(1)}m（最大${(+rc.max).toFixed(1)}m）`,lv:"ng",note:"カタログの最大作業半径を超えています→起伏を上げる・機種を上げる・据付位置を近づける",ref});
+  const x=numv(c.x,0),z=numv(c.z,0),R=c.type==="towercrane"?Math.max(rc.reach,(craneSpec(c.size)||{}).work||0):rc.reach;
+  if(R>0){const ins=inPoly(P,x,z),ed=edgeDist(P,x,z),over=ins?R-ed:R+ed;
+   if(over>.3)out.push({cat:"揚重",label:`${nm} 旋回範囲`,val:`半径${R.toFixed(1)}m・敷地外へ最大${over.toFixed(1)}m`,lv:"warn",note:c.type==="towercrane"?"ジブが隣地・道路の上空を通過→隣地上空の承諾・旋回制限装置の検討":"敷地外の上空を旋回→吊り荷の通過範囲・立入禁止範囲を確認",ref});}
+  if(c.type==="towercrane"){const sp=craneSpec(c.size)||{},bh=posv(U.p.height,0),foot=posv(c.h,sp.selfH||20)+1.1;
+   if(bh>0&&U.tw.mode!=="plan"){const gap=foot-bh;out.push({cat:"揚重",label:"タワークレーンと建物の高さ",val:`ジブ根元 ${foot.toFixed(1)}m / 建物 ${bh.toFixed(1)}m`,lv:gap<0?"ng":gap<3?"warn":"ok",note:gap<0?"建物の方が高い→設置高さを上げる（最大"+(sp.maxInstallH||"-")+"m）・クライミング計画":gap<3?"建物最上部との離隔が3m未満":"離隔あり",ref});}}
+ });
+ return out;
+}
+window.liftChecks=liftChecks;
+if(typeof window.collectChecks==="function"&&!window.collectChecks._v70){
+ const _cc=window.collectChecks;
+ window.collectChecks=function(){const a=_cc.apply(this,arguments)||[];try{return a.concat(liftChecks());}catch(e){return a;}};
+ window.collectChecks._v70=true;
 }
 function panelHtml(){
  const k=STEPS[FLOW.step].key,n=FLOW.step+1;
@@ -428,8 +535,8 @@ function panelHtml(){
   const uses=["事務所","共同住宅","ホテル","店舗","倉庫","病院","学校","工場"];
   return head("案件の情報を入れる","住所が分かれば、次のステップで国土地理院の地図を自動で敷きます。分からない項目は空欄で進めて大丈夫です。")+
   `<form class="fp-form" onsubmit="event.preventDefault();flowFindMap()">
-   <label><span>案件名</span><input value="${esc(U.p.name)}" placeholder="例：白山1丁目計画" oninput="flowSetCase('name',this.value)"></label>
-   <label><span>建物の住所</span><input value="${esc(U.p.addr)}" placeholder="例：東京都文京区白山1丁目" oninput="flowSetCase('addr',this.value)" autocomplete="off"><em>番地まで入れると地図の位置が正確になります</em></label>
+   <label><span>案件名</span><input value="${esc(U.p.name)}" placeholder="例：○○1丁目計画" oninput="flowSetCase('name',this.value)"></label>
+   <label><span>建物の住所</span><input value="${esc(U.p.addr)}" placeholder="例：東京都○○区○○1丁目" oninput="flowSetCase('addr',this.value)" autocomplete="off"><em>番地まで入れると地図の位置が正確になります</em></label>
    <div class="fp-2">
     <label><span>用途</span><select onchange="flowSetCase('use',this.value)">${uses.map(u=>`<option ${U.p.use===u?"selected":""}>${u}</option>`).join("")}</select></label>
     <label><span>階数</span><input type="number" min="1" max="60" value="${esc(U.p.floors||"")}" oninput="flowSetCase('floors',this.value)" class="mono"></label>
@@ -603,16 +710,16 @@ function panelHtml(){
   const tiles=TOOLS.map(it=>`<button class="tb-item" data-k="${it.k}" data-label="${esc(it.label)}" title="ドラッグで3Dへ／クリックで画面中央に置く">
     <span class="tb-pic" style="--tc:${it.c}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="${it.ic}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <b>${it.label}</b>${it.sub?`<small>${it.sub}</small>`:""}</button>`).join("");
-  const PH=[["demo","解体"],["retain","山留め"],["pile","杭"],["steel","鉄骨"],["build","躯体"],["plan","完成"]];
-  const phase=`<div class="fp-field"><span>工程（いつの状態に置くか）</span><div class="fp-phase" role="group" aria-label="工程">${PH.map(([k2,l])=>`<button class="${U.tw.mode===k2?"on":""}" onclick="flowPhase('${k2}')">${l}</button>`).join("")}</div></div>`;
+  const phase=phaseHtml("工程（いつの状態に置くか）");
   return head("仮設と重機を置く","道具箱から3D画面へドラッグして置きます（クリックでも画面の中央に置けます）。置いた物はタップで選んで動かします。")+
    phase+selHtml+
    `<div class="tb-grid" role="list" aria-label="道具箱">${tiles}</div>
     <div class="fp-checks"><span>判定（目安）</span>${checks.length?checks.map(x=>`<div class="fc ${x.lv}"><em>${lvName[x.lv]||x.lv}</em><b>${esc(x.label)}</b><small class="mono">${esc(x.val||"")}</small></div>`).join(""):`<div class="fc ok"><em>OK</em><b>要検討の項目はありません</b></div>`}</div>
     ${err}<div class="fp-grow"></div>
-   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(6)">検討シートへ →<small>判定と画像をA4にまとめる（従来の画面）</small></button>
+   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(6)">検討へ →<small>判定を確認して、検討シート・画像・BIMに出力</small></button>
     <button class="fp-link" onclick="flowOldTemp()">仮囲いの高さ・足場・構台などの詳細設定（従来の画面）</button></div>`;
  }
+ if(k==="check")return checkPanel(head,err);
  return "";
 }
 function _cropped(){return typeof _underOrig!=="undefined"&&!!_underOrig;}
@@ -656,6 +763,13 @@ document.addEventListener("click",(e)=>{
  if(FLOW.allowOldTemp){return;}
  e.preventDefault();e.stopPropagation();
  flowStart(5);
+},true);
+document.addEventListener("click",(e)=>{
+ if(FLOW.on)return;
+ const g=e.target.closest&&e.target.closest('#panel [data-group="4"]');
+ if(!g||FLOW.allowOldCheck)return;
+ e.preventDefault();e.stopPropagation();
+ flowStart(6);
 },true);
 const _openSheet=window.openSheet;
 if(typeof _openSheet==="function"){
