@@ -2510,3 +2510,87 @@ body.flow-dragging,body.flow-dragging *{cursor:grabbing!important}
 #flowpanel .ojt-r small{display:block;color:var(--fl-mut);font-size:10.5px}
 #flowpanel .ojt-r.done>span{color:#2E7D5B}
 @media (max-width:820px){#flowpanel .out-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* v71 全ページを新しい画面に：ステップ内タブ・設定ページの部品 */
+#flowpanel .fp-subnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:-4px -2px 0;padding:2px;border-bottom:1px solid var(--fl-line)}
+#flowpanel .fp-subnav::-webkit-scrollbar{display:none}
+#flowpanel .fp-subnav button{flex:0 0 auto;height:34px;padding:0 12px;border:0;border-bottom:2.5px solid transparent;background:transparent;font:600 12.5px "Noto Sans JP",sans-serif;color:var(--fl-mut);cursor:pointer;white-space:nowrap;margin-bottom:-1px}
+#flowpanel .fp-subnav button.on{color:var(--fl-blue);border-bottom-color:var(--fl-blue)}
+#flowpanel .fp-subnav button:hover:not(.on){color:var(--fl-ink)}
+#flowpanel .pg{display:flex;flex-direction:column;gap:10px}
+#flowpanel .pg-sec{border:1px solid var(--fl-line);border-radius:12px;background:#fff}
+#flowpanel .pg-sec>summary{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--fl-ink)}
+#flowpanel .pg-sec>summary::-webkit-details-marker{display:none}
+#flowpanel .pg-sec>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid #8A97A8;border-bottom:2px solid #8A97A8;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+#flowpanel .pg-sec[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+#flowpanel .pg-sec>summary b{font:600 11px "IBM Plex Mono",monospace;background:var(--fl-bg);color:var(--fl-mut);border-radius:99px;padding:1px 8px}
+#flowpanel .pg-body{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
+#flowpanel .pg-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#flowpanel .pg-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#flowpanel .pg-num{display:flex;flex-direction:column;gap:4px;min-width:0}
+#flowpanel .pg-num>span{font-size:11.5px;font-weight:600;color:var(--fl-mut);display:flex;justify-content:space-between;gap:4px}
+#flowpanel .pg-num>span em{font-style:normal;font-weight:500;color:#8A97A8}
+#flowpanel .pg-num input,#flowpanel .pg-num select,#flowpanel .pg-num textarea{width:100%;min-width:0;height:38px;border:1px solid var(--fl-line);border-radius:8px;padding:0 10px;font:500 13.5px "Noto Sans JP",sans-serif;color:var(--fl-ink);background:#fff;box-sizing:border-box}
+#flowpanel .pg-num textarea{height:auto;padding:8px 10px;resize:vertical;line-height:1.5;font-size:12.5px}
+#flowpanel .pg-num input.mono{font-family:"IBM Plex Mono",monospace}
+#flowpanel .pg-num input:focus,#flowpanel .pg-num select:focus,#flowpanel .pg-num textarea:focus{outline:2px solid #BFD3F5;border-color:var(--fl-blue)}
+#flowpanel .pg-ck{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:var(--fl-ink);line-height:1.4}
+#flowpanel .pg-ck input{position:absolute;opacity:0;pointer-events:none}
+#flowpanel .pg-ck i{flex:0 0 auto;width:36px;height:21px;border-radius:99px;background:#CBD3DE;position:relative;transition:background .15s;margin-top:1px}
+#flowpanel .pg-ck i::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+#flowpanel .pg-ck input:checked+i{background:var(--fl-blue)}
+#flowpanel .pg-ck input:checked+i::after{transform:translateX(15px)}
+#flowpanel .pg-ck input:focus-visible+i{outline:2px solid #BFD3F5;outline-offset:2px}
+#flowpanel .pg-ck small{display:block;font-size:11px;font-weight:500;color:var(--fl-mut);margin-top:1px}
+#flowpanel .pg-seg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;background:var(--fl-bg);padding:3px;border-radius:10px}
+#flowpanel .pg-seg button{min-height:32px;border:0;border-radius:8px;background:transparent;font:500 12px "Noto Sans JP",sans-serif;color:var(--fl-mut);cursor:pointer;padding:2px 2px;line-height:1.25}
+#flowpanel .pg-seg button.on{background:#fff;color:var(--fl-ink);font-weight:700;box-shadow:0 1px 3px rgba(19,33,58,.15)}
+#flowpanel .pg-btn{min-height:38px;padding:6px 12px;border:1px solid var(--fl-line);border-radius:9px;background:#fff;font:600 12.5px "Noto Sans JP",sans-serif;color:var(--fl-ink);cursor:pointer;line-height:1.3}
+#flowpanel .pg-btn:hover{border-color:#9DB9EA}
+#flowpanel .pg-btn.pri{background:#EEF4FF;border-color:#BFD3F5;color:var(--fl-blue)}
+#flowpanel .pg-btn.danger{color:#B0433A;border-color:#ECCBC7}
+#flowpanel .pg-note{margin:0;font-size:11.5px;line-height:1.6;color:var(--fl-mut)}
+#flowpanel .pg-note.warn{color:#9A5B0C;background:#FFF4E2;border-radius:8px;padding:8px 10px}
+#flowpanel .pg-note.ok{color:#2E7D5B;background:#EAF5EF;border-radius:8px;padding:8px 10px}
+#flowpanel .pg-note a{color:var(--fl-blue)}
+#flowpanel .pg-file{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px dashed #9DB9EA;border-radius:10px;background:#F7FAFF;cursor:pointer;font-size:13px;color:var(--fl-blue)}
+#flowpanel .pg-file input{position:absolute;opacity:0;width:1px;height:1px}
+#flowpanel .pg-list{display:flex;flex-direction:column;gap:8px}
+#flowpanel .pg-card{border:1px solid var(--fl-line);border-radius:12px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+#flowpanel .pg-card.on{border-color:#F2A33C;box-shadow:0 0 0 2px #FCE6C4}
+#flowpanel .pg-ct{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#flowpanel .pg-ct>b{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0;flex-wrap:wrap}
+#flowpanel .pg-ct>b small{font-size:11px;font-weight:500;color:var(--fl-mut)}
+#flowpanel .pg-title{border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-6px;font:700 13px "Noto Sans JP",sans-serif;color:var(--fl-ink);width:9em;background:transparent}
+#flowpanel .pg-title:hover,#flowpanel .pg-title:focus{border-color:var(--fl-line);background:#fff}
+#flowpanel .pg-del{flex:0 0 auto;height:28px;padding:0 10px;border:1px solid #ECCBC7;border-radius:7px;background:#fff;color:#B0433A;font:600 11.5px "Noto Sans JP",sans-serif;cursor:pointer}
+#flowpanel .pg-more{border:0;background:transparent;color:var(--fl-blue);font:600 12px "Noto Sans JP",sans-serif;padding:0;text-align:left;cursor:pointer}
+#flowpanel .pg-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#flowpanel .pg-chip{background:var(--fl-bg);border-radius:10px;padding:7px 8px}
+#flowpanel .pg-chip small{display:block;font-size:10.5px;color:var(--fl-mut)}
+#flowpanel .pg-chip b{font-size:16px;color:var(--fl-ink)}#flowpanel .pg-chip b em{font-style:normal;font-size:10.5px;font-weight:500;margin-left:2px}
+#flowpanel .pg-chip.ng{background:#FBEDEC}#flowpanel .pg-chip.ng b{color:#B0433A}
+#flowpanel .pg-kv{display:flex;flex-direction:column;gap:1px}
+#flowpanel .pg-kv small{font-size:11px;color:var(--fl-mut)}#flowpanel .pg-kv b{font-size:13px}
+#flowpanel .pg-status{white-space:pre-wrap;font-size:11.5px;line-height:1.6;background:#EEF4FF;color:#1E3A66;border-radius:8px;padding:8px 10px}
+#flowpanel .pg-links{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#flowpanel .pg-link{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border:1px solid var(--fl-line);border-radius:9px;text-decoration:none}
+#flowpanel .pg-link b{font-size:12px;color:var(--fl-blue)}#flowpanel .pg-link small{font-size:10.5px;color:var(--fl-mut)}
+#flowpanel .pg-judge{display:flex;flex-direction:column;gap:2px;border-radius:9px;padding:8px 10px;font-size:12px}
+#flowpanel .pg-judge b{font-size:13px}#flowpanel .pg-judge em{font-style:normal;font-weight:600;margin-top:2px}
+#flowpanel .pg-judge.ok{background:#EAF5EF;color:#24654A}#flowpanel .pg-judge.warn{background:#FFF4E2;color:#8F560E}#flowpanel .pg-judge.ng{background:#FBEDEC;color:#9C3A32}
+#flowpanel .pg-sub{font-size:11.5px;font-weight:700;color:var(--fl-mut);margin-top:2px}
+#flowpanel .pg-dot{display:inline-block;width:10px;height:10px;border-radius:3px}
+#flowpanel .pg-colors{display:flex;gap:6px;flex-wrap:wrap}
+#flowpanel .pg-colors button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--c);box-shadow:0 0 0 1px var(--fl-line);cursor:pointer}
+#flowpanel .pg-colors button.on{box-shadow:0 0 0 2px var(--fl-ink)}
+#flowpanel .pg-addrow{display:flex;flex-wrap:wrap;gap:6px}
+#flowpanel .pg-addrow button{height:32px;padding:0 10px;border:1px solid var(--fl-line);border-left:4px solid var(--c,#9AA6B5);border-radius:8px;background:#fff;font:600 11.5px "Noto Sans JP",sans-serif;color:var(--fl-ink);cursor:pointer}
+#flowpanel .pg-row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--fl-line)}
+#flowpanel .pg-row span{color:var(--fl-mut)}#flowpanel .pg-row i{font-style:normal;font-weight:700}#flowpanel .pg-row i.ok{color:#2E7D5B}#flowpanel .pg-row i.ng{color:#B0433A}
+#flowpanel .pg-big{background:#EEF4FF;border-radius:10px;padding:8px 12px}#flowpanel .pg-big small{display:block;font-size:11px;color:var(--fl-mut)}#flowpanel .pg-big b{font-size:24px;color:var(--fl-blue)}#flowpanel .pg-big em{font-style:normal;font-size:12px}
+#tabs .to-new{display:block;width:calc(100% - 16px);margin:8px;height:36px;border:0;border-radius:9px;background:#1F5FD6;color:#fff;font:700 13px "Noto Sans JP",sans-serif;cursor:pointer}
+@media (max-width:820px){#flowpanel .pg-3{grid-template-columns:1fr 1fr 1fr}#flowpanel .pg-chips{grid-template-columns:repeat(2,minmax(0,1fr))}#flowpanel .pg-links{grid-template-columns:1fr}}
+#flowpanel .fp-inlink{border:0;background:transparent;padding:0;text-align:left;color:var(--fl-blue);font:600 12px "Noto Sans JP",sans-serif;cursor:pointer}
+#flowpanel .fp-subnav,#flowpanel .pg{flex:0 0 auto}
+#flowpanel label.pg-ck{flex-direction:row}
+#flowpanel .pg-ck>span{display:block;flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--fl-ink)}

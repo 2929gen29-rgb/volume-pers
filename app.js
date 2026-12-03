@@ -2988,7 +2988,7 @@ function renderPanel(){
   const autoBox = `<div id="shoshi-auto" style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0">${auto}</div>`;
 
   const secBasic=`<label class="f"><span>物件名</span><input type="text" value="${(U.p.name||"").replace(/"/g,"&quot;")}" oninput="S('p.name',this.value,false);renderTitle()"></label>
-  <label class="f"><span>計画地住所</span><input type="text" placeholder="例：東京都文京区白山1丁目…" value="${(U.p.addr||"").replace(/"/g,"&quot;")}" oninput="S('p.addr',this.value,false);U.geo.lat=null;U.geo.lon=null;U.geo.name='';U.geo.status='';renderTitle()"></label>
+  <label class="f"><span>計画地住所</span><input type="text" placeholder="例：東京都○○区○○1丁目…" value="${(U.p.addr||"").replace(/"/g,"&quot;")}" oninput="S('p.addr',this.value,false);U.geo.lat=null;U.geo.lon=null;U.geo.name='';U.geo.status='';renderTitle()"></label>
   <div class="project-map-action"><button class="addbtn project-map-btn" onclick="fetchGeoAndMap()">🗺 住所から国土地理院地図を取得 →</button><small>住所検索 → 標高取得 → 地図表示まで自動で進みます</small></div>
   <label class="f"><span>用途（ファサード連動）</span><select onchange="S('p.use',this.value)">${USES.map(o=>`<option ${U.p.use===o?"selected":""}>${o}</option>`).join("")}</select></label>
   <div class="grid2">
