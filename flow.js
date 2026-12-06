@@ -18,7 +18,8 @@ window.FLOW=FLOW;FLOW.sub={};
 const $=(s)=>document.querySelector(s);
 const esc=(s)=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isSimple=()=>document.body.classList.contains("simple");
-const isNarrow=()=>isSimple()||innerWidth<=820;
+const landPhone=()=>{try{return matchMedia("(pointer:coarse) and (orientation:landscape) and (max-height:520px)").matches;}catch(e){return false;}};
+const isNarrow=()=>!landPhone()&&(isSimple()||innerWidth<=820); // スマホ横向きは左パネル（PCと同じ並び）
 const SIDE=()=>isNarrow()?"下":"左";
 
 /* ───────── 入口・出口 ───────── */
@@ -31,7 +32,8 @@ function flowStart(step){
 }
 function flowExit(toTab){
  FLOW.allowOld=true; // 自分で「従来の画面」を選んだ：戻るボタンを押すまで従来の画面のまま
- FLOW.on=false;clearMarkers();clearPin();endToolDrag();
+ if(FLOW.pending&&typeof window.flowPinOK==="function")window.flowPinOK();
+ FLOW.on=false;clearMarkers();clearPin();endToolDrag();document.body.classList.remove("flow-touch");{const ch=$("#flowviewchip");if(ch)ch.remove();}
  document.body.classList.remove("flow");
  if(U.polyInput&&U.polyInput.on){U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;}
  if(U.under&&U.under._crop)U.under._crop=null;
@@ -60,6 +62,7 @@ window.v4NewProject=()=>{
 /* ───────── ステップ切替 ───────── */
 function goStep(i){
  if(!FLOW.on)return;
+ if(FLOW.pending&&typeof window.flowPinOK==="function")window.flowPinOK();
  i=Math.max(0,Math.min(STEPS.length-1,i));
  if(STEPS[FLOW.step].key==="draw"&&i>FLOW.step&&needCal()&&!FLOW.cal.done){FLOW.err="先に寸法合わせをしてください（写真や地図なしの図面は縮尺が分からないため）。";startCal();renderFlow(true);return;}
  leaveStep(FLOW.step);
@@ -95,7 +98,7 @@ function enterStep(i){
   if(U.photo)U.photo.show=true;
   if(U.under&&U.under.tex)U.under.opacity=Math.min(numv(U.under.opacity,.5),.45);
   if(!U.tw.mode||U.tw.mode==="plan")U.tw.mode="build";   // 完成フェーズでは仮設を置けないため施工中へ
-  if(typeof view==="function")view("bird",{duration:500});
+  if(touchUI())flowView("top");else if(typeof view==="function")view("bird",{duration:500});
  }
  if(k==="check"){
   if(U.photo)U.photo.show=true;
@@ -121,7 +124,7 @@ function topView(c){
   const H=renderer.domElement.clientHeight||innerHeight,W=renderer.domElement.clientWidth||innerWidth;
   const mpp=2*ctrl.r*Math.tan(camera.fov*Math.PI/360)/H;
   if(isNarrow()){const sh=($("#flowpanel")&&$("#flowpanel").getBoundingClientRect().height)||H*.5;ctrl.cx=c.x;ctrl.cz=c.z+(sh/2-26)*mpp;ctrl.r=Math.max(40,c.w*1.15*H/Math.max(200,H-sh-52));}
-  else{ctrl.cx=c.x-(W>820?200:0)*mpp;ctrl.cz=c.z-30*mpp;}
+  else{const pw=($("#flowpanel")&&$("#flowpanel").getBoundingClientRect().width)||400;ctrl.cx=c.x-(W>500?pw/2:0)*mpp;ctrl.cz=c.z-30*mpp;}
  }
  // 図面・地図を扱う間は「北が上・ほぼ真上から」に固定（斜め45°だと図面が傾いて見え、画面下に地面の切れ目が出る）
  ctrl.phi=0.02;ctrl.theta=northUpTheta();
@@ -234,6 +237,7 @@ window.flowCalApply=()=>{
 /* ───────── 仮設：道具箱からミニカーを出すように置く ───────── */
 const TOOLS=[
  {k:"fence",label:"仮囲い",sub:"敷地に沿って",c:"#8C98A8",ic:"M3 17V8l2-1 2 1v9M9 17V8l2-1 2 1v9M15 17V8l2-1 2 1v9M2 12h19"},
+ {k:"asagao",label:"朝顔",sub:"防護棚・高さ指定",c:"#6E7C8C",ic:"M4 20V6M4 9l14-4v3L4 12M8 8v2.5M12 7v2.5M16 6v2.5"},
  {k:"towercrane",label:"タワークレーン",sub:"自立ポール",c:"#D9641E",ic:"M8 21V4M3 6h16M8 4l10 2M8 8l-3-2M12 6v3"},
  {k:"lsev",label:"ロングスパンEV",sub:"荷揚げ",c:"#4A7CC9",ic:"M7 3v18M15 3v18M7 8h8M7 13h8M7 18h8"},
  {k:"komalift",label:"コマリフト",sub:"小型荷揚げ",c:"#4A7CC9",ic:"M9 21V6M9 6h8l-2 3h-6M9 14h6"},
@@ -260,7 +264,9 @@ function placeTool(k,x,z){
  if((U.cobj||[]).length>n){
   const i=U.cobj.length-1,c=U.cobj[i];
   if(x!=null&&z!=null){c.x=+x.toFixed(2);c.z=+z.toFixed(2);}
-  else{c.x=+numv(ctrl.cx,c.x).toFixed(2);c.z=+numv(ctrl.cz,c.z).toFixed(2);}
+  else{const gp=centerGround();if(gp){c.x=+gp.x.toFixed(2);c.z=+gp.z.toFixed(2);}else{c.x=+numv(ctrl.cx,c.x).toFixed(2);c.z=+numv(ctrl.cz,c.z).toFixed(2);}}
+  if(c.type==="asagao"&&x!=null)snapAsagao(i);
+  if(x==null&&touchUI()){U.sel="co:"+i;try{_camTween=null;}catch(e){}rebuild();startPending(i);return;}
   U.sel="co:"+i;
   try{_camTween=null;}catch(e){}
   rebuild();
@@ -268,11 +274,109 @@ function placeTool(k,x,z){
  renderFlow(true);
 }
 window.flowPlaceTool=placeTool;
+/* ───────── v72 スマホ（タッチ）の置くモード ───────── */
+function touchUI(){try{return isNarrow()||matchMedia("(pointer:coarse)").matches;}catch(e){return isNarrow();}}
+window.flowTouchUI=touchUI;
+// 3Dが見えている範囲（上のバー・パネルを除く）
+function viewRect(){
+ const cv=renderer.domElement.getBoundingClientRect();let top=cv.top,bottom=cv.bottom,left=cv.left,right=cv.right;
+ const fb=$("#flowbar");if(fb&&getComputedStyle(fb).display!=="none")top=Math.max(top,fb.getBoundingClientRect().bottom);
+ const p=$("#flowpanel");if(p&&getComputedStyle(p).display!=="none"){const r=p.getBoundingClientRect();
+  if(r.width>=cv.width*.9)bottom=Math.min(bottom,r.top);else if(r.left<=cv.left+4)left=Math.max(left,r.right);else right=Math.min(right,r.left);}
+ return {top,bottom,left,right,cx:(left+right)/2,cy:(top+bottom)/2};
+}
+function centerGround(){try{const v=viewRect();const gp=groundPoint({clientX:v.cx,clientY:v.cy});return gp&&isFinite(gp.x)?gp:null;}catch(e){return null;}}
+window.flowCenterGround=centerGround;
+function pinEl(){let p=$("#flowpin");if(!p){p=document.createElement("div");p.id="flowpin";p.setAttribute("aria-hidden","true");p.innerHTML="<i></i><b></b>";document.body.appendChild(p);}return p;}
+function updPin(){
+ const P=FLOW.pending;if(!P)return;const v=viewRect(),pin=pinEl();pin.style.left=v.cx+"px";pin.style.top=v.cy+"px";
+ const c=U.cobj[P.i],gp=centerGround();if(!c||!gp)return;c.x=+gp.x.toFixed(2);c.z=+gp.z.toFixed(2);
+ const g=(typeof dragMap==="object"&&dragMap)?dragMap["co:"+P.i]:null;
+ if(g){g.position.x=c.x;g.position.z=c.z;delete dragMap["co:"+P.i];P.g=g;}else if(P.g){P.g.position.x=c.x;P.g.position.z=c.z;}
+}
+function pinLoop(){if(!FLOW.pending)return;updPin();requestAnimationFrame(pinLoop);}
+function startPending(i){
+ const p=$("#flowpanel");FLOW.pending={i,sh:p?p.style.getPropertyValue("--fsh"):""};
+ document.body.classList.add("flow-pin");
+ if(p&&isNarrow())p.style.setProperty("--fsh","176px");
+ renderFlow(true);setTimeout(()=>{updPin();pinLoop();},40);
+}
+function endPending(){const P=FLOW.pending;FLOW.pending=null;document.body.classList.remove("flow-pin");const p=$("#flowpanel");if(p&&isNarrow())p.style.setProperty("--fsh",P&&P.sh?P.sh:"50vh");return P;}
+window.flowPinOK=()=>{if(!FLOW.pending)return;updPin();const P=endPending();const c=U.cobj[P.i];if(c&&c.type==="asagao")snapAsagao(P.i);U.sel="co:"+P.i;rebuild();renderFlow(true);};
+window.flowPinCancel=()=>{if(!FLOW.pending)return;const P=endPending();U.cobj.splice(P.i,1);U.sel=null;rebuild();renderFlow(true);};
+window.flowPinRot=(d)=>{const P=FLOW.pending;if(!P)return;const c=U.cobj[P.i];c.ry=((numv(c.ry,0)+d)%360+360)%360;P.g=null;rebuild();updPin();};
+// 真上（北が上）／立体 の切替
+window.flowView=(m)=>{
+ FLOW.view=m;
+ if(m==="top"){const x=numv(U.site.dx,0),z=numv(U.site.dz,0),w=Math.max(posv(U.site.w,25),posv(U.site.d,20))*1.9;topView({x,z,w});}
+ else if(typeof view==="function")view("bird",{duration:450});
+ renderViewChip();
+};
+function renderViewChip(){
+ let el=$("#flowviewchip");const show=FLOW.on&&touchUI()&&["temp","check"].includes(STEPS[FLOW.step].key)&&!FLOW.pending;
+ if(!show){if(el)el.remove();return;}
+ if(!el){el=document.createElement("div");el.id="flowviewchip";el.setAttribute("role","group");el.setAttribute("aria-label","視点");document.body.appendChild(el);}
+ const m=FLOW.view||"top";el.innerHTML=`<button class="${m==="top"?"on":""}" onclick="flowView('top')">真上</button><button class="${m!=="top"?"on":""}" onclick="flowView('bird')">立体</button>`;
+}
+/* ───────── 朝顔（防護棚）：いちばん近い外壁の面に付ける ───────── */
+function bldgFaces(){
+ const out=[],sdx=numv(U.site.dx,0),sdz=numv(U.site.dz,0);
+ (U.blocks||[]).forEach(b=>{
+  let pts;if(b.shape==="poly"&&Array.isArray(b.poly)&&b.poly.length>=3)pts=rotPts(b.poly,b.ry);
+  else{const w=posv(b.w,10)/2,d=posv(b.d,10)/2;pts=rotPts([{x:-w,z:-d},{x:w,z:-d},{x:w,z:d},{x:-w,z:d}],b.ry);}
+  const ox=sdx+numv(b.dx,0),oz=sdz+numv(b.dz,0),P=pts.map(p=>({x:p.x+ox,z:p.z+oz}));
+  const cx=P.reduce((a,p)=>a+p.x,0)/P.length,cz=P.reduce((a,p)=>a+p.z,0)/P.length;
+  for(let i=0;i<P.length;i++){const a=P[i],q=P[(i+1)%P.length],L=Math.hypot(q.x-a.x,q.z-a.z);if(L<.5)continue;
+   let nx=(q.z-a.z)/L,nz=-(q.x-a.x)/L;const mx=(a.x+q.x)/2,mz=(a.z+q.z)/2;if((mx-cx)*nx+(mz-cz)*nz<0){nx=-nx;nz=-nz;}
+   out.push({a,b:q,L,nx,nz,mx,mz});}
+ });
+ return out;
+}
+const SCAFF_OFF=1.2; // 外壁→足場の外面（目安）
+window.snapAsagao=(i)=>{
+ const c=U.cobj[i];if(!c)return false;const F=bldgFaces();if(!F.length)return false;
+ const px=numv(c.x,0),pz=numv(c.z,0);let best=null,bd=Infinity;
+ F.forEach(f=>{const vx=f.b.x-f.a.x,vz=f.b.z-f.a.z;let t=((px-f.a.x)*vx+(pz-f.a.z)*vz)/(f.L*f.L);t=Math.max(0,Math.min(1,t));const d=Math.hypot(f.a.x+vx*t-px,f.a.z+vz*t-pz);if(d<bd){bd=d;best=f;}});
+ if(!best)return false;
+ c.x=+(best.mx+best.nx*SCAFF_OFF).toFixed(2);c.z=+(best.mz+best.nz*SCAFF_OFF).toFixed(2);
+ c.ry=+(Math.atan2(best.nx,best.nz)*180/Math.PI).toFixed(1);c.w=+(best.L+SCAFF_OFF*2).toFixed(1);
+ return true;
+};
+window.cobjAfterDrag=(i)=>{const c=U.cobj&&U.cobj[i];if(c&&c.type==="asagao"){snapAsagao(i);rebuild();if(FLOW.on)renderFlow(true);}};
+window.flowAsagaoNext=(i)=>{const c=U.cobj[i];if(!c)return;if(typeof snapshot==="function")snapshot();const n=JSON.parse(JSON.stringify(c));n.elev=+(numv(c.elev,5)+10).toFixed(1);U.cobj.push(n);U.sel="co:"+(U.cobj.length-1);rebuild();renderFlow(true);};
+window.flowElevView=(i)=>{
+ const c=U.cobj[i];if(!c)return;const ry=numv(c.ry,0)*Math.PI/180,nx=Math.sin(ry),nz=Math.cos(ry);
+ const to={cx:numv(c.x,0),cz:numv(c.z,0),ty:numv(c.elev,5),r:Math.max(28,numv(c.w,12)*1.5),theta:Math.atan2(nz,nx),phi:1.4};
+ FLOW.view="bird";renderViewChip();
+ if(typeof cameraTween==="function")cameraTween(to,500);else Object.assign(ctrl,to);
+};
+/* 防護棚の判定（要綱 第28 の数値で目安判定） */
+function asagaoChecks(){
+ const out=[],m=U.tw.mode;if(!(m==="steel"||m==="build"))return out;
+ const H=posv(U.p.height,0);if(!H)return out;
+ const fl=Math.max(1,Math.round(posv(U.p.floors,10))),fh=H/fl,work=Math.min(H,Math.max(1,Math.round(numv(U.tw.step,fl)))*fh);
+ const A=(U.cobj||[]).map((c,i)=>({c,i})).filter(({c})=>c&&c.type==="asagao"&&cobjVisibleInPhase(c,m));
+ const need=work>=20?2:work>=10?1:0;
+ if(need>0||A.length){
+  const lv=A.length>=need?"ok":"warn";
+  out.push({cat:"落下物",label:"防護棚（朝顔）の段数",val:`${A.length}段 / 必要 ${need}段（作業高さ 約${work.toFixed(0)}m）`,lv,note:lv==="ok"?"段数は目安を満たしています":"隣家・道路が水平5m以内（またはふ角75度超）なら、地上10m以上で1段以上・20m以上で2段以上（公衆災害防止対策要綱 第28）",ref:A[0]?"co:"+A[0].i:null});
+  const below=A.map(({c})=>numv(c.elev,0)).filter(e=>e<=work);
+  if(need>0&&A.length&&(!below.length||work-Math.max(...below)>10))out.push({cat:"落下物",label:"防護棚の位置",val:`作業高さ ${work.toFixed(0)}m・すぐ下の棚 ${below.length?Math.max(...below).toFixed(1)+"m":"なし"}`,lv:"warn",note:"最下段は作業箇所の下10m以内に（要綱 第28）→上にもう1段",ref:"co:"+A[0].i});
+ }
+ A.forEach(({c,i})=>{const d=numv(c.d,2),a=numv(c.ang,20);
+  if(d<2-1e-6||a<20-1e-6)out.push({cat:"落下物",label:`朝顔 ${numv(c.elev,0).toFixed(1)}m`,val:`出幅 ${d.toFixed(1)}m・角度 ${a.toFixed(0)}°`,lv:"ng",note:"出幅2m以上・水平面との角度20度以上（要綱 第28）",ref:"co:"+i});});
+ return out;
+}
+window.asagaoChecks=asagaoChecks;
 // ドラッグ＆ドロップ（PCはマウス、スマホは指）：カードを3D画面へ持っていって離すと、その地面に置く
 let _td=null;
 function endToolDrag(){if(_td){if(_td.ghost)_td.ghost.remove();_td=null;}document.body.classList.remove("flow-dragging");}
+document.addEventListener("click",(e)=>{
+ if(!FLOW.on||!touchUI())return;const card=e.target.closest&&e.target.closest(".tb-item");if(!card)return;
+ e.preventDefault();if(FLOW.pending)return;placeTool(card.dataset.k);
+},true);
 document.addEventListener("pointerdown",(e)=>{
- if(!FLOW.on)return;const card=e.target.closest&&e.target.closest(".tb-item");if(!card)return;
+ if(!FLOW.on||touchUI())return;const card=e.target.closest&&e.target.closest(".tb-item");if(!card)return;
  e.preventDefault();
  _td={k:card.dataset.k,x0:e.clientX,y0:e.clientY,drag:false,ghost:null,card,pid:e.pointerId};
  try{card.releasePointerCapture&&card.releasePointerCapture(e.pointerId);}catch(_){}
@@ -305,7 +409,7 @@ function reachLine(c,rc){
 window.flowParam=(key,v,el)=>{
  const i=selCoIndex();if(i<0)return;
  if(key==="h"&&typeof setCOHeight==="function")setCOHeight(i,v);else if(typeof setCOParam==="function")setCOParam(i,key,v);
- const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(key==="h"?" m":/Ry|Ang/.test(key)?"°":"%");}
+ const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(/^(h|elev|w|d)$/.test(key)?" m":/Ry|Ang|^ang$/.test(key)?"°":"%");}
  const c=U.cobj&&U.cobj[i];
  const rc=c&&typeof cobjReach==="function"?cobjReach(c):null,re=document.getElementById("fpReach");if(rc&&re)re.innerHTML=reachLine(c,rc);
  const le=document.getElementById("fpLen");if(le&&rc&&c.type==="rough")le.textContent=`（${rc.len.toFixed(1)}m）`;
@@ -422,6 +526,7 @@ function hintText(){
  if(k==="check")return U.sel?"選んだ物のまわりに作業半径（青）と尾部旋回（赤）の円を表示中":"判定を確認して、気になる所は「3Dで見る」で確かめてください";
  if(k==="temp"){
   if(document.body.classList.contains("flow-dragging"))return "置きたい場所で指（ボタン）を離す";
+  if(touchUI()){if(FLOW.pending)return "地図を指で動かして十字に合わせる";return U.sel?"選んだ物は指で動かせます。細かくは下の矢印で":"道具をタップすると十字の位置に出ます";}
   return U.sel?"ドラッグで移動・↺↻で回転。何もない所をクリックで選択解除":"道具箱から3Dへドラッグして置く";
  }
  return "";
@@ -525,7 +630,7 @@ function liftChecks(){
 window.liftChecks=liftChecks;
 if(typeof window.collectChecks==="function"&&!window.collectChecks._v70){
  const _cc=window.collectChecks;
- window.collectChecks=function(){const a=_cc.apply(this,arguments)||[];try{return a.concat(liftChecks());}catch(e){return a;}};
+ window.collectChecks=function(){const a=_cc.apply(this,arguments)||[];let b=[];try{b=b.concat(liftChecks());}catch(e){}try{b=b.concat(asagaoChecks());}catch(e){}return a.concat(b);};
  window.collectChecks._v70=true;
 }
 /* 各ステップの上部タブ（従来タブの中身をここへ移した） */
@@ -715,6 +820,16 @@ function panelHtml(){
      ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
      ${sl("ブーム上げ","boomAngle",numv(c.boomAngle,25),-20,60,1,"°")}
      ${sl("アームを伸ばす","armPct",numv(c.armPct,55),0,100,1,"%")}</div>`;
+   }else if(c.type==="asagao"){
+    const H=posv(U.p.height,30);
+    mech=`<div class="fp-mech"><small>高さ方向に置く</small>
+     ${sl("設置高さ（地面から）","elev",numv(c.elev,5),.5,Math.max(12,Math.ceil(H)),.5," m")}
+     ${sl("出幅（水平）","d",numv(c.d,2),1,4,.1," m")}
+     ${sl("角度（水平から）","ang",numv(c.ang,20),0,45,1,"°")}
+     ${sl("長さ（外壁に沿って）","w",numv(c.w,12),2,80,.5," m")}
+     <div class="fp-2"><button class="fp-secondary" onclick="snapAsagao(${ci});rebuild();renderFlow(true)">外壁の面に付け直す</button><button class="fp-secondary" onclick="flowElevView(${ci})">立面で見る</button></div>
+     <button class="fp-secondary" onclick="flowAsagaoNext(${ci})">＋ 上にもう1段（+10m）</button>
+     <p class="fp-src">要綱：出幅2m以上・角度20度以上、地上10m以上で1段以上・20m以上で2段以上、最下段は作業箇所の下10m以内（隣家・道路が水平5m以内などの場合）。2段目以降の間隔は要綱に数値がないため、+10mは目安です。</p></div>`;
    }else if(c.type==="lsev"){
     mech=`<div class="fp-mech"><small>動かす</small>${sl("搬器の高さ","carPct",numv(c.carPct,45),8,92,1,"%")}</div>`;
    }
@@ -735,6 +850,16 @@ function panelHtml(){
     <span class="tb-pic" style="--tc:${it.c}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="${it.ic}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <b>${it.label}</b>${it.sub?`<small>${it.sub}</small>`:""}</button>`).join("");
   const phase=phaseHtml("工程（いつの状態に置くか）");
+  if(FLOW.pending){const pc=U.cobj[FLOW.pending.i],pt=pc&&COBJ_TYPES[pc.type];
+   return `<div class="fp-pin"><b>${esc(pt?pt.label:"")}を置く</b><p>${pc&&pc.type==="asagao"?"指で地図を動かし、十字を外壁の近くに合わせてください。いちばん近い面に付きます。":"指で地図を動かして、十字の位置に合わせてください。"}</p>
+    <div class="fp-pinrow"><button class="fp-secondary" onclick="flowPinRot(-15)">↺ 15°</button><button class="fp-secondary" onclick="flowPinRot(15)">15° ↻</button></div>
+    <div class="fp-pinrow"><button class="fp-secondary" onclick="flowPinCancel()">やめる</button><button class="fp-primary" onclick="flowPinOK()">ここに置く</button></div></div>`;}
+  if(touchUI())return head("仮設と重機を置く","道具をタップすると画面の中央（十字）に出ます。地図を指で動かして位置を合わせ、「ここに置く」。置いた物はタップで選んで指で動かせます。")+
+   `<div class="tb-grid tb-row" role="list" aria-label="道具箱">${tiles}</div>`+selHtml+phase+
+   `<div class="fp-checks"><span>判定（目安）</span>${checks.length?checks.map(x=>`<div class="fc ${x.lv}"><em>${lvName[x.lv]||x.lv}</em><b>${esc(x.label)}</b><small class="mono">${esc(x.val||"")}</small></div>`).join(""):`<div class="fc ok"><em>OK</em><b>要検討の項目はありません</b></div>`}</div>
+    ${err}<div class="fp-grow"></div>
+   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(6)">検討へ →</button>
+    <button class="fp-link" onclick="flowSub('phase')">仮囲いの高さ・足場・杭・山留めなどは「工程の設定」タブへ →</button></div>`;
   return head("仮設と重機を置く","道具箱から3D画面へドラッグして置きます（クリックでも画面の中央に置けます）。置いた物はタップで選んで動かします。")+
    phase+selHtml+
    `<div class="tb-grid" role="list" aria-label="道具箱">${tiles}</div>
@@ -748,7 +873,9 @@ function panelHtml(){
 }
 function _cropped(){return typeof _underOrig!=="undefined"&&!!_underOrig;}
 function renderFlow(force){
- if(!FLOW.on)return;
+ if(!FLOW.on){const ch=$("#flowviewchip");if(ch)ch.remove();return;}
+ document.body.classList.toggle("flow-touch",touchUI());
+ try{renderViewChip();}catch(e){}
  // なぞり完了の自動進行：敷地→建物→道路
  if(STEPS[FLOW.step].key==="trace"&&subOf("trace")==="main"&&!(U.polyInput&&U.polyInput.on)){
   if(FLOW.trace==="site"&&Array.isArray(U.site.poly)&&U.site.poly.length>=3&&!(U.blocks||[]).length&&FLOW._auto!=="block"){FLOW._auto="block";startTrace("block");}

@@ -158,6 +158,11 @@ const COBJ_TYPES={
    {key:"h32",label:"マスト32m（〜10階）",w:3.2,d:5.0,h:32},
    {key:"h45",label:"マスト45m（〜14階）",w:3.2,d:5.0,h:45},
  ]},
+ asagao:{label:"朝顔（防護棚）",color:0x9AA3AD,sizes:[
+   {key:"p20",label:"出幅2.0m（要綱の最小）",w:12,d:2.0,h:1,src:"建設工事公衆災害防止対策要綱（建築工事等編）第28 防護棚：骨組の外側から水平2m以上・水平面と20度以上"},
+   {key:"p25",label:"出幅2.5m",w:12,d:2.5,h:1,src:"同上（出幅は2m以上で計画）"},
+   {key:"p30",label:"出幅3.0m",w:12,d:3.0,h:1,src:"同上（出幅は2m以上で計画）"},
+ ]},
  guard:{label:"警備員",color:0xCFA94A,sizes:[{key:"std",label:"標準",w:0.6,d:0.6,h:1.7}]},
  walkzone:{label:"歩行帯",color:0x6EA46E,sizes:[{key:"std",label:"標準(幅2m)",w:2,d:12,h:0.05}]},
  obstacle:{label:"支障物（地上）",color:0xC0392B,sizes:[
@@ -175,7 +180,7 @@ const COBJ_TYPES={
 const COBJ_PHASE_DEFAULT={
  found:["demo","retain","pile"],pileaux:["pile"],backhoe:["demo","retain","pile"],
  towercrane:["steel","build"],rough:["steel","build"],mixer:["build"],pump:["build"],truck:["steel","build"],
- stage:["retain","pile","steel","build"],lsev:["build"],komalift:["build"],temp:["steel","build"],
+ stage:["retain","pile","steel","build"],asagao:["steel","build"],lsev:["build"],komalift:["build"],temp:["steel","build"],
  guard:["demo","retain","pile","steel","build"],walkzone:["demo","retain","pile","steel","build"],safepath:["demo","retain","pile","steel","build"],
  obstacle:["demo","retain","pile","steel","build","plan"]
 };
@@ -691,6 +696,7 @@ const endPtr=(e)=>{if(_middleCamId===e.pointerId){_middleCamId=null;_middleCamPa
     }
     if(U.snap!==false&&!ROADCLEAR_SKIP.has(c.type)){const hd=nearestRoadHeading(nx,nz);if(hd!=null)c.ry=hd;}   // なぞった道路の向きへ
     c.x=nx;c.z=nz;
+    if(typeof window.cobjAfterDrag==="function")window.cobjAfterDrag(+k.slice(3)); /* v72 朝顔は外壁の面へ吸着 */
     }}}
   if(k.startsWith("sub:")){const s=U.subsurface[+k.slice(4)];if(s){s.x=+x.toFixed(1);s.z=+z.toFixed(1);}}
   if(k.startsWith("an:")){const a=U.annot[+k.slice(3)];if(a){a.x=+x.toFixed(1);a.z=+z.toFixed(1);}}
@@ -786,7 +792,7 @@ function vertexWorldList(excludeKey){
 // ───── なぞった道路の残り幅判定：置いた車両・重機が道路幅のどこを占めるかを計算 ─────
 //  車両はローカルx=幅(w)・z=長さ(d)、rotation.y=ry。道路は折れ線の各区間（幅W）。
 //  区間に対する車両の横方向の占有帯 [d-e, d+e] を集め、道路幅 [-W/2, W/2] の中で最大の空き＝残り幅。
-const ROADCLEAR_SKIP=new Set(["walkzone","guard","obstacle"]);
+const ROADCLEAR_SKIP=new Set(["walkzone","guard","obstacle","asagao"]);
 // 車両位置に最も近いなぞった道路区間の向き（度）を返す。道路上でなければ null
 function nearestRoadHeading(cx,cz){
  const sdx=numv(U.site.dx,0), sdz=numv(U.site.dz,0); let best=null;
@@ -2882,6 +2888,7 @@ window.addCO=(type)=>{if(type==="pileaux"&&U.tw.mode!=="pile"){U.tw.mode="pile";
  if(type==="pump"){obj.boomPct=62;obj.boomAngle=48;obj.boomRy=0;obj.outPct=85;}
  if(type==="towercrane")obj.jibRy=0;
  if(type==="lsev")obj.carPct=45;
+ if(type==="asagao"){const fl=Math.max(1,Math.round(posv(U.p.floors,10))),fh=posv(U.p.height,30)/fl;obj.elev=+Math.min(10,Math.max(3,fh*2)).toFixed(1);obj.ang=20;} /* 1段目の目安：2階床付近（地上10m以内） */
  U.cobj.push(obj);U.sel="co:"+(U.cobj.length-1);rebuild();renderPanel();focusSelectionCamera(U.sel,{duration:220});};
 window.addTowerCrane=(model="JCL015_H")=>{snapshot();const t=COBJ_TYPES.towercrane,sz=t.sizes.find(s=>s.key===model)||t.sizes[0],spec=craneSpec(sz.key);
  const i=(U.cobj||[]).filter(c=>c.type==="towercrane").length,a=placementAnchor(2);

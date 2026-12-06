@@ -328,6 +328,32 @@ function buildBackhoe(cg,c,sz,ctx,K){
  return "own";
 }
 
+/* ───────── 朝顔（防護棚）：外壁の面に沿って、設置高さ elev・出幅 d・角度 ang ───────── */
+function buildAsagao(cg,c,sz,ctx,K){
+ const L=Math.max(1,nv(c.w,nv(sz.w,12))),P=Math.max(.5,nv(c.d,nv(sz.d,2))),ang=clamp(nv(c.ang,20),0,60)*D2R,y=Math.max(.3,nv(c.elev,5));
+ const warn=ctx.warn||P<2-1e-6||ang<20*D2R-1e-6;
+ const Pl=K.mat(warn?0xD98A86:0xA9B2BC),Br=K.mat(0x4E5966),Ed=K.mat(warn?0xD64545:0xE8B820),Sc=K.mat(0x7A8592,{transparent:true,opacity:.35});
+ const rise=P*Math.tan(ang),slope=P/Math.cos(ang);
+ // 棚板（外へ向かって上がる）
+ const pl=K.box(cg,L,.05,slope,0,y+rise/2,P/2,Pl);pl.rotation.x=-ang;
+ // 先端の立上り（つま先板）
+ K.box(cg,L,.35,.04,0,y+rise+.15,P,Ed);
+ // ブラケット（約1.8mピッチ）：腕木＋方杖
+ const n=Math.max(2,Math.round(L/1.8)+1);
+ for(let i=0;i<n;i++){const x=-L/2+L*i/(n-1);
+  K.rod(cg,V(x,y,0),V(x,y+rise,P),.07,Br);
+  K.rod(cg,V(x,y-1.4,0),V(x,y+rise*.55,P*.55),.06,Br);
+  K.rod(cg,V(x,y-1.6,0),V(x,y+.5,0),.06,Br); // 足場の建地（取付け部）
+ }
+ // 足場面の目安（半透明）
+ K.box(cg,L,1.0,.02,0,y-.4,-.02,Sc);
+ if(ctx.seld&&!K.L&&!U._exporting){
+  // 地面からの高さを示す縦線と、真下の投影
+  K.rod(cg,V(0,.05,P),V(0,y+rise,P),.04,K.mat(0x2F6FE0),true);
+  K.rect(cg,L,P,0,P/2,0x2F6FE0);
+ }
+ return "own";
+}
 window.cobjModel=(cg,c,sz,ctx)=>{
  try{
   if(!c||!sz||typeof THREE==="undefined")return false;
@@ -336,6 +362,7 @@ window.cobjModel=(cg,c,sz,ctx)=>{
   if(c.type==="pump")return buildPump(cg,c,sz,ctx,K);
   if(c.type==="towercrane")return buildTower(cg,c,sz,ctx,K);
   if(c.type==="backhoe")return buildBackhoe(cg,c,sz,ctx,K);
+  if(c.type==="asagao")return buildAsagao(cg,c,sz,ctx,K);
  }catch(e){console.warn("[models] fallback",c&&c.type,e);while(cg.children.length)cg.remove(cg.children[0]);}
  return false;
 };

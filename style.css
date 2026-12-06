@@ -2594,3 +2594,35 @@ body.flow-dragging,body.flow-dragging *{cursor:grabbing!important}
 #flowpanel .fp-subnav,#flowpanel .pg{flex:0 0 auto}
 #flowpanel label.pg-ck{flex-direction:row}
 #flowpanel .pg-ck>span{display:block;flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--fl-ink)}
+/* v72 スマホの置くモード：十字ピン・道具1列・視点切替・横向き */
+#flowpin{position:fixed;z-index:40;width:0;height:0;pointer-events:none;display:none}
+body.flow-pin #flowpin{display:block}
+#flowpin i,#flowpin b{position:absolute;background:#E0413A;border-radius:2px;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
+#flowpin i{left:-22px;top:-1.5px;width:44px;height:3px}
+#flowpin b{left:-1.5px;top:-22px;width:3px;height:44px}
+#flowpin::after{content:"";position:absolute;left:-30px;top:-30px;width:56px;height:56px;border:2px solid rgba(224,65,58,.55);border-radius:50%}
+#flowpanel .fp-pin{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+#flowpanel .fp-pin b{font-size:15px}#flowpanel .fp-pin p{margin:0;font-size:12px;color:var(--fl-mut);line-height:1.5}
+#flowpanel .fp-pinrow{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#flowpanel .fp-pinrow:first-of-type{grid-template-columns:1fr 1fr}
+#flowpanel .fp-pinrow .fp-primary{min-height:46px}
+body.flow-touch #flowpanel .tb-row{display:flex;grid-template-columns:none;overflow-x:auto;gap:8px;margin:0 -16px;padding:2px 16px 6px;scroll-snap-type:x proximity;scrollbar-width:none;flex:0 0 auto}
+body.flow-touch #flowpanel .tb-row::-webkit-scrollbar{display:none}
+body.flow-touch #flowpanel .tb-row .tb-item{flex:0 0 76px;scroll-snap-align:start;touch-action:pan-x}
+#flowviewchip{position:fixed;z-index:30;top:62px;left:12px;display:flex;background:rgba(255,255,255,.95);border-radius:10px;padding:3px;box-shadow:0 2px 10px rgba(19,33,58,.18)}
+#flowviewchip button{height:32px;min-width:52px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:600 12.5px "Noto Sans JP",sans-serif;color:#556274}
+#flowviewchip button.on{background:#1F5FD6;color:#fff}
+@media (max-width:820px){#flowviewchip{top:60px}}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  #flowbar{height:46px}
+  #flowpanel{top:46px;left:0;right:auto;bottom:0;height:auto;width:min(44vw,360px);border-radius:0;border-right:1px solid var(--fl-line);padding:10px 14px 14px;gap:10px;box-shadow:4px 0 24px rgba(19,33,58,.08)}
+  #flowpanel .fp-grab{display:none!important}
+  #flowpanel .fp-head h1{font-size:17px}#flowpanel .fp-head p{font-size:12px}
+  #flowviewchip{top:54px;left:calc(min(44vw,360px) + 10px)}
+  #flowhint{top:52px}
+}
+@media (max-width:820px){body.flow-touch #flowhint{left:12px;right:auto;transform:none;max-width:calc(100vw - 160px);text-align:left;font-size:12.5px;padding:7px 12px}}
+body.flow-touch #flowviewchip{left:auto;right:12px}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:520px){body.flow-touch #flowhint{left:calc(min(44vw,360px) + 10px);max-width:calc(100vw - min(44vw,360px) - 170px)}body.flow-touch #flowviewchip{left:auto;right:12px;top:54px}}
+/* v72 判定が増えても右下のHUDが選択カードに重ならないよう高さを制限（中はスクロール） */
+#br-stack{max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain}
