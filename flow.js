@@ -298,7 +298,7 @@ function pinLoop(){if(!FLOW.pending)return;updPin();requestAnimationFrame(pinLoo
 function startPending(i){
  const p=$("#flowpanel");FLOW.pending={i,sh:p?p.style.getPropertyValue("--fsh"):""};
  document.body.classList.add("flow-pin");
- if(p&&isNarrow())p.style.setProperty("--fsh","176px");
+ if(p&&isNarrow())p.style.setProperty("--fsh","214px");
  renderFlow(true);setTimeout(()=>{updPin();pinLoop();},40);
 }
 function endPending(){const P=FLOW.pending;FLOW.pending=null;document.body.classList.remove("flow-pin");const p=$("#flowpanel");if(p&&isNarrow())p.style.setProperty("--fsh",P&&P.sh?P.sh:"50vh");return P;}
@@ -836,7 +836,7 @@ function panelHtml(){
    const srcSpec=c.type==="towercrane"&&typeof craneSpec==="function"?craneSpec(c.size):szNow;
    if(srcSpec&&srcSpec.src)mech+=`<p class="fp-src">寸法の出典：${esc(srcSpec.src)}</p>`;
    selHtml=`<div class="fp-sel"><div class="fp-sel-h"><b>${esc(t.label)}</b><button aria-label="選択を解除" onclick="flowDeselect()">×</button></div>
-    <p>3Dで<b>ドラッグ＝移動</b>。細かい位置は矢印で（0.5m）。</p>
+    <p>${touchUI()?"3Dで<b>指で動かす</b>":"3Dで<b>ドラッグ＝移動</b>"}。細かい位置は矢印で（0.5m）。</p>
     <div class="fp-pad"><button aria-label="左へ" onclick="flowNudge('x',-1)">←</button><button aria-label="奥へ" onclick="flowNudge('z',-1)">↑</button><button aria-label="手前へ" onclick="flowNudge('z',1)">↓</button><button aria-label="右へ" onclick="flowNudge('x',1)">→</button>
      <button aria-label="左に15度回す" onclick="flowNudge('ry',-15)">↺15°</button><button aria-label="右に15度回す" onclick="flowNudge('ry',15)">15°↻</button></div>
     ${sizes}${mech}<div class="fp-2"><button class="fp-secondary" onclick="flowDup()">複製</button><button class="fp-secondary danger" onclick="flowDel()">削除</button></div></div>`;
