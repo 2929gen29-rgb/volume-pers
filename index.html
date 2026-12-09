@@ -83,6 +83,12 @@
   }
   function showApp(){
     if(gate){gate.style.display="none";}
+    // 概算COMPASから #compas=… 付きで開かれたら、その案件で始める（スタートメニューは出さない）
+    if(!window.__bimgenStartShown && window.compasFromHash){
+      window.__bimgenStartShown=true;
+      setTimeout(function(){ if(!window.compasFromHash()) window.openStart && window.openStart(); },120);
+      return;
+    }
     document.body.classList.add("start-open");
     // UI v4: 起動直後はスタートメニューを開き、初見でも入口を迷わせない
     if(!window.__bimgenStartShown){

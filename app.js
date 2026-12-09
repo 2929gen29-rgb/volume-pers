@@ -4289,6 +4289,31 @@ window.newFromTemplate=(key)=>{
  if(document.body.classList.contains("simple")){toast(tp.name+"：画面を回して、下の「工程」「仮設」を触ってみてください","ok");}
  else toast(tp.name+" のサンプルで開始しました。諸元タブで案件名・住所を入力してください","ok");
 };
+// ───── 概算COMPASから案件を受け取る（URLの #compas=… ）─────
+// COMPASの「BimGenで形をつくる」が、案件名・用途・構造・階数・面積・住所・発注者と、敷地・建物の箱を
+// base64url(UTF-8 JSON) にして #compas= の後ろに付けて開く。ハッシュはサーバーに送られない。
+window.openFromCompas=(d)=>{
+ if(!d||typeof d!=="object"||!d.p)return false;
+ resetToDefault();
+ const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
+ deepMerge(U,{p});
+ if(d.site&&typeof d.site==="object"){const st={};["w","d"].forEach(k=>{if(+d.site[k]>0)st[k]=+d.site[k];});deepMerge(U,{site:st});U.site.active=true;}
+ if(Array.isArray(d.blocks)&&d.blocks.length)U.blocks=d.blocks.slice(0,20).map((b,i)=>({id:i+1,label:String(b.label||"建物"),f1:Math.max(1,Math.round(+b.f1||1)),f2:Math.max(1,Math.round(+b.f2||+U.p.floors||1)),w:+b.w>0?+b.w:10,d:+b.d>0?+b.d:10,dx:+b.dx||0,dz:+b.dz||0,ry:+b.ry||0}));
+ U.tab="諸元";U.tabGroup="1";U.auto=false;
+ closeStart(); rebuild();renderPanel();renderBar();if(typeof renderTitle==="function")renderTitle();view("bird");
+ toast("概算COMPASから「"+(U.p.name||"案件")+"」を読み込みました。敷地と建物は面積から作った仮の箱です。","ok");
+ return true;
+};
+window.compasFromHash=()=>{
+ const m=/^#compas=([A-Za-z0-9_\-]+)/.exec(location.hash||"");
+ if(!m)return false;
+ try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}   // 再読み込みで上書きしないよう消す
+ try{
+  let b=m[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";
+  const bin=atob(b),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  return window.openFromCompas(JSON.parse(new TextDecoder().decode(u8)));
+ }catch(e){toast("概算COMPASからのデータを読めませんでした","err");return false;}
+};
 window.openDemoCase=()=>{
  resetToDefault();
  deepMerge(U,DEMO_CASE); U.road.walkShow=false; U.tw.person=false; U.tw.poles=false;
