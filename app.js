@@ -4290,18 +4290,29 @@ window.newFromTemplate=(key)=>{
  else toast(tp.name+" のサンプルで開始しました。諸元タブで案件名・住所を入力してください","ok");
 };
 // ───── 概算COMPASから案件を受け取る（URLの #compas=… ）─────
-// COMPASの「BimGenで形をつくる」が、案件名・用途・構造・階数・面積・住所・発注者と、敷地・建物の箱を
+// COMPASの「BimGenで形をつくる」が、案件名・用途・構造・階数・高さ・面積・住所・発注者と、
+// 敷地（間口×奥行 または 多角形）・前面道路・建物の段（寸法・配置・多角形）・根切深さを
 // base64url(UTF-8 JSON) にして #compas= の後ろに付けて開く。ハッシュはサーバーに送られない。
+// exact=true は「形をCOMPASで入力済み」。prov は仮置きの項目（敷地・建物・高さ）。
 window.openFromCompas=(d)=>{
  if(!d||typeof d!=="object"||!d.p)return false;
  resetToDefault();
  const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
  deepMerge(U,{p});
- if(d.site&&typeof d.site==="object"){const st={};["w","d"].forEach(k=>{if(+d.site[k]>0)st[k]=+d.site[k];});deepMerge(U,{site:st});U.site.active=true;}
- if(Array.isArray(d.blocks)&&d.blocks.length)U.blocks=d.blocks.slice(0,20).map((b,i)=>({id:i+1,label:String(b.label||"建物"),f1:Math.max(1,Math.round(+b.f1||1)),f2:Math.max(1,Math.round(+b.f2||+U.p.floors||1)),w:+b.w>0?+b.w:10,d:+b.d>0?+b.d:10,dx:+b.dx||0,dz:+b.dz||0,ry:+b.ry||0}));
+ const pts=(a)=>Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.z)).slice(0,200).map(q=>({x:+(+q.x).toFixed(2),z:+(+q.z).toFixed(2)})):[];
+ if(d.site&&typeof d.site==="object"){
+  const st={};["w","d"].forEach(k=>{if(+d.site[k]>0)st[k]=+d.site[k];});deepMerge(U,{site:st});U.site.active=true;
+  const sp=pts(d.site.poly); U.site.poly=sp.length>=3?sp:null;
+ }
+ if(Array.isArray(d.blocks)&&d.blocks.length)U.blocks=d.blocks.slice(0,20).map((b,i)=>{
+  const o={id:i+1,label:String(b.label||"建物"),f1:Math.max(1,Math.round(+b.f1||1)),f2:Math.max(1,Math.round(+b.f2||+U.p.floors||1)),w:+b.w>0?+b.w:10,d:+b.d>0?+b.d:10,dx:+b.dx||0,dz:+b.dz||0,ry:+b.ry||0};
+  const bp=pts(b.poly); if(b.shape==="poly"&&bp.length>=3){o.shape="poly";o.poly=bp;}
+  return o;});
+ if(d.road&&typeof d.road==="object"){if(+d.road.w>0)U.road.w=+d.road.w;if(["none","left","right"].includes(d.road.side))U.road.side=d.road.side;}
+ if(d.tw&&+d.tw.pitDepth>0)U.tw.pitDepth=+d.tw.pitDepth;
  U.tab="諸元";U.tabGroup="1";U.auto=false;
  closeStart(); rebuild();renderPanel();renderBar();if(typeof renderTitle==="function")renderTitle();view("bird");
- toast("概算COMPASから「"+(U.p.name||"案件")+"」を読み込みました。敷地と建物は面積から作った仮の箱です。","ok");
+ toast("概算COMPASから「"+(U.p.name||"案件")+"」を読み込みました。"+(d.exact?"敷地・建物・高さはCOMPASで入れた形です。":((Array.isArray(d.prov)&&d.prov.length?d.prov.join("・"):"敷地と建物")+"は面積などから作った仮の値です（COMPASの「形を入れる」で正確にできます）。")),"ok");
  return true;
 };
 window.compasFromHash=()=>{
