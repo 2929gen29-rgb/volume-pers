@@ -1,5 +1,5 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-const APP_VER="2026.07";  // アプリのバージョン（保存データの互換管理に使用）
+const APP_VER="2026.12-v76";  // アプリのバージョン（保存データの互換管理に使用）
 // ───── 白画面防止ガード ─────
 window.addEventListener("error",(e)=>{if(document.getElementById("err-banner"))return;const d=document.createElement("div");d.id="err-banner";d.style="position:fixed;top:0;left:0;right:0;z-index:99999;background:#B0433A;color:#fff;font-family:Meiryo,sans-serif;font-size:12px;padding:8px 14px;";d.textContent="エラー: "+(e.message||"不明")+"（この文言を開発者へ）";document.body.appendChild(d);});
 function webglOK(){try{const c=document.createElement("canvas");return !!(window.WebGLRenderingContext&&(c.getContext("webgl")||c.getContext("experimental-webgl")));}catch(e){return false;}}
@@ -255,31 +255,13 @@ function primaryCraneHeight(spec,builtHeight){
  return Math.max(lo,Math.min(hi,want));
 }
 // 敷地面積（多角形敷地があればシューレース、無ければ間口×奥行）
-function siteArea(){
- if(U.site&&U.site.active===false)return 0;
- if(Array.isArray(U.site.poly)&&U.site.poly.length>=3){
-  const p=U.site.poly;let a2=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];a2+=a.x*b.z-b.x*a.z;}
-  return Math.abs(a2)/2;
- }
- return posv(U.site.w,30)*posv(U.site.d,18);
-}
-
-// 1F相当の概算。重複部分の合成や張り出しの法規判定は行わない。
-function footprintArea(b){
- if(b.shape==="poly"&&Array.isArray(b.poly)&&b.poly.length>=3){
-  let twice=0;
-  b.poly.forEach((p,i)=>{const q=b.poly[(i+1)%b.poly.length];twice+=p.x*q.z-q.x*p.z;});
-  return Math.abs(twice)/2;
- }
- const area=posv(b.area,200), ratio=posv(b.ratio,1.5);
- return posv(b.w,Math.sqrt(area*ratio))*posv(b.d,Math.sqrt(area/ratio));
-}
-function buildingArea(){
- return posv(U.p.bldgArea,0)||U.blocks.reduce((sum,b)=>
-  Math.round(posv(b.f1,1))<=1?sum+footprintArea(b):sum,0);
-}
-// 比較と表示を分離。境界を越える切り上げを避ける。
-function clearanceDisplay(m){return Math.floor(m*100+1e-9)/100;}
+function siteArea(){return projectMetrics().geometry.site;}
+const measureProject=BimProject.measure();
+function projectMetrics(){return measureProject(U);}
+function buildingArea(){return projectMetrics().building;}
+function footprintArea(b){return BimProject.polygonArea(BimProject.blockRing(b));}
+function areaValue(v){return v>0?v.toFixed(1)+" m²":"未設定";}
+function ratioValue(v){return v==null?"未判定":+v.toFixed(2)+"%";}
 
 const USES=["共同住宅（賃貸）","共同住宅（分譲）","ホテル","事務所","店舗","倉庫・物流","病院・医療"];
 
@@ -287,8 +269,8 @@ const USES=["共同住宅（賃貸）","共同住宅（分譲）","ホテル","�
 function roadworkCalc(){
  const rw=roadworkVehDims();
  const mix=rw.mix, pmp=rw.pmp;
- const front=posv(U.site.w,30);            // 敷地間口
- const roadW=posv(U.road.w,8);             // 道路幅員
+ const front=posv(U.roadwork.frontage,U.site.active===false||U.site.poly?.length>=3?null:posv(U.site.w,null));            // 敷地間口
+ const roadW=BimProject.roadWidth(numv(U.road.w,8));             // 道路幅員
  const mount=Math.max(0,numv(U.roadwork.mountUp,0)); // 歩道乗り上げ幅
  // 縦列（前後に並べる）：全長＝両車の奥行(d)＋車間2m
  const lineLen = mix.d + pmp.d + 2.0;
@@ -299,11 +281,11 @@ function roadworkCalc(){
  const vehW = Math.max(mix.w, pmp.w);
  const occupy = Math.max(0, vehW - mount);           // 車道側に残る占有幅
  const remain = roadW - occupy;                       // 反対側に残る車道幅
- const emgOK = remain >= 4.0;                          // 緊急車両4m基準
- const passOK = remain >= 3.0;                         // 一般車すれ違い目安3m
+ const result=BimProject.clearance(remain);
+ const emgOK=result.lv==="ok",passOK=result.lv!=="ng";
  return {mix,pmp,front,roadW,mount,lineLen:+lineLen.toFixed(1),fitFront,
          sideBySide:+sideBySide.toFixed(1),vehW,occupy:+occupy.toFixed(1),
-         remain:clearanceDisplay(remain),emgOK,passOK};
+         remain:result.remain,emgOK,passOK};
 }
 function roadworkVehDims(){
  const mt=COBJ_TYPES.mixer, pt=COBJ_TYPES.pump;
@@ -455,7 +437,7 @@ function dimBasePoint(kind){
    const pts=rotPts(r.pts,numv(r.ry,0)),a=pts[0],b=pts[pts.length-1];
    return {x:sdx+numv(r.dx,0)+(a.x+b.x)/2,z:sdz+numv(r.dz,0)+(a.z+b.z)/2,label:"道路中心"};
   }
-  const rw=Math.min(20,Math.max(4,numv(U.road.w,8)));
+  const rw=BimProject.roadWidth(numv(U.road.w,8));
   return {x:sdx+numv(U.road.dx,0),z:sdz+posv(U.site.d,18)/2+1.6+rw/2+numv(U.road.dz,0),label:"道路中心"};
  }
  return null;
@@ -678,7 +660,7 @@ const endPtr=(e)=>{if(_middleCamId===e.pointerId){_middleCamId=null;_middleCamPa
   if(k==="rough"){U.tw.rufX=+x.toFixed(1);U.tw.rufZ=+z.toFixed(1);}
   if(k==="road"||k==="roadwalk"||k==="roadside"){
     const sdx2=numv(U.site.dx,0), sdz2=numv(U.site.dz,0), sd2=posv(U.site.d,18);
-    const rw2=Math.min(20,Math.max(4,numv(U.road.w,8)));
+    const rw2=BimProject.roadWidth(numv(U.road.w,8));
     if(k==="road"){ // 道路全体：基準(車道中心)からの差分
       const baseX=sdx2, baseZ=sdz2+sd2/2+1.6+rw2/2;
       U.road.dx=+(x-baseX).toFixed(1); U.road.dz=+(z-baseZ).toFixed(1);
@@ -706,7 +688,7 @@ const endPtr=(e)=>{if(_middleCamId===e.pointerId){_middleCamId=null;_middleCamPa
     let nx=+x.toFixed(1), nz=+z.toFixed(1);
     // スナップ：前面道路の歩行帯/敷鉄板ラインに近ければZを吸着、角度は道路平行(0°)へ寄せる
     if(U.snap!==false){
-     const roadZ=numv(U.site.dz,0)+posv(U.site.d,18)/2+1.6+Math.min(20,Math.max(4,numv(U.road.w,8)))/2;
+     const roadZ=numv(U.site.dz,0)+posv(U.site.d,18)/2+1.6+BimProject.roadWidth(numv(U.road.w,8))/2;
      if(U.road.show!==false&&Math.abs(nz-roadZ)<1.5){nz=+roadZ.toFixed(1);}   // 自動道路が表示中のときだけ中心へ吸着
      // 近くの敷鉄板に平行寄せ
      U.cobj.forEach((o,oi)=>{if(o!==c&&o.type==="temp"&&o.size==="plate"){
@@ -736,7 +718,12 @@ el.addEventListener("dblclick",(e)=>{
  if(U.polyInput.on&&U.polyInput.target==="road"&&U.polyInput.pts.length>=2){
   // 道路：開いた折れ線として確定（連続する近接点は間引く）
   const raw=U.polyInput.pts.slice(); const pts=[]; raw.forEach(p=>{const q=pts[pts.length-1];if(!q||Math.hypot(p.x-q.x,p.z-q.z)>0.3)pts.push(p);});
-  if(pts.length>=2){snapshot();U.roads.push({pts,w:Math.min(20,Math.max(3,numv(U.road.w,6))),dx:0,dz:0});U.sel="rd:"+(U.roads.length-1);}
+  if(pts.length<2){toast("道路の中心線に離れた２点を指定してください","err");return;}
+  snapshot();
+  const i=U.polyInput.replaceIndex,prev=U.roads[i];
+  const road={...prev,pts,w:BimProject.roadWidth(prev?.w??U.road.w),dx:0,dz:0,ry:0};
+  if(prev)U.roads[i]=road;else U.roads.push(road);
+  U.sel="rd:"+(prev?i:U.roads.length-1);
   U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;
   rebuild();renderPanel();renderBar();toast("道路を追加しました。頂点をドラッグで修正、幅は敷地・地形タブで","ok");return;
  }
@@ -744,10 +731,11 @@ el.addEventListener("dblclick",(e)=>{
   {const raw=U.polyInput.pts.slice();const d=[];raw.forEach(p=>{const q=d[d.length-1];if(!q||Math.hypot(p.x-q.x,p.z-q.z)>0.3)d.push(p);});
    if(d.length>=2){const a=d[0],b=d[d.length-1];if(Math.hypot(a.x-b.x,a.z-b.z)<=0.3)d.pop();}   // 始点と終点が重なる場合も間引く
    if(d.length<3){toast("頂点が3点未満です。もう少し打ってからダブルクリックしてください","err");return;}
+   if(!BimProject.validRing(d)){toast("輪郭が交差しているか、面積がありません。点を戻して修正してください","err");return;}
    U.polyInput.pts=d;}
   if(U.polyInput.target==="site"){
    // 敷地形状（不整形地）として確定
-   U.site.active=true;U.site.poly=U.polyInput.pts.slice();
+   snapshot();U.site.active=true;U.site.poly=U.polyInput.pts.slice();
    U.polyInput.on=false; U.polyInput.pts=[]; U.polyInput.target=null;
    rebuild();renderPanel();renderBar();
   }else if(U.polyInput.target==="fence"){
@@ -757,7 +745,11 @@ el.addEventListener("dblclick",(e)=>{
    U.polyInput.on=false; U.polyInput.pts=[]; U.polyInput.target=null;
    rebuild();renderPanel();renderBar(); toast("仮囲いを任意形状で作成しました。頂点（橙の球）をドラッグで修正できます","ok");
   }else{
-   U.blocks.push({id:Date.now(),label:"多角形",f1:1,f2:Math.max(1,Math.round(posv(U.p.floors,3))),shape:"poly",poly:U.polyInput.pts.slice(),dx:0,dz:0,ry:0});
+   snapshot();
+   const i=U.polyInput.replaceIndex,prev=U.blocks[i];
+   const block={id:Date.now(),label:"多角形",f1:1,f2:Math.max(1,Math.round(posv(U.p.floors,3))),
+    ...prev,shape:"poly",poly:U.polyInput.pts.slice(),dx:0,dz:0,ry:0};
+   if(prev)U.blocks[i]=block;else U.blocks.push(block);
    U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;
    rebuild();renderPanel();renderBar();
   }
@@ -814,7 +806,7 @@ const ROADCLEAR_SKIP=new Set(["walkzone","guard","obstacle","asagao"]);
 // 車両位置に最も近いなぞった道路区間の向き（度）を返す。道路上でなければ null
 function nearestRoadHeading(cx,cz){
  const sdx=numv(U.site.dx,0), sdz=numv(U.site.dz,0); let best=null;
- (U.roads||[]).forEach(r=>{const pts=rotPts(r.pts||[],r.ry);const W=Math.min(20,Math.max(3,numv(r.w,6)));const ox=sdx+numv(r.dx,0),oz=sdz+numv(r.dz,0);
+ (U.roads||[]).forEach(r=>{const pts=rotPts(r.pts||[],r.ry);const W=BimProject.roadWidth(r.w);const ox=sdx+numv(r.dx,0),oz=sdz+numv(r.dz,0);
   for(let i=0;i<pts.length-1;i++){const ax=ox+pts[i].x,az=oz+pts[i].z,bx=ox+pts[i+1].x,bz=oz+pts[i+1].z;const L2=(bx-ax)**2+(bz-az)**2;if(L2<0.01)continue;
    const t=((cx-ax)*(bx-ax)+(cz-az)*(bz-az))/L2;if(t<-0.05||t>1.05)continue;const px=ax+t*(bx-ax),pz=az+t*(bz-az);const dist=Math.hypot(cx-px,cz-pz);
    if(dist<=W/2+1.5&&(!best||dist<best.dist))best={dist,deg:Math.atan2(bx-ax,bz-az)*180/Math.PI};}});   // 車両のz軸(長さ)を区間方向へ
@@ -825,7 +817,7 @@ function roadClearance(){
  const res=[]; const sdx=numv(U.site.dx,0), sdz=numv(U.site.dz,0);
  (U.cobj||[]).forEach(c=>{c._roadRemain=null;});
  (U.roads||[]).forEach((r,ri)=>{
-  const pts=rotPts(r.pts||[],r.ry); const W=Math.min(20,Math.max(3,numv(r.w,6))); const ox=sdx+numv(r.dx,0), oz=sdz+numv(r.dz,0);
+  const pts=rotPts(r.pts||[],r.ry); const W=BimProject.roadWidth(r.w); const ox=sdx+numv(r.dx,0), oz=sdz+numv(r.dz,0);
   const bands=[], vehs=[];
   (U.cobj||[]).forEach((c,ci)=>{
    if(!cobjVisibleInPhase(c,U.tw.mode))return;
@@ -851,8 +843,8 @@ function roadClearance(){
   const lo=-W/2, hi=W/2; bands.sort((a,b)=>a[0]-b[0]); const merged=[];
   for(const b of bands){const cb=[Math.max(lo,b[0]),Math.min(hi,b[1])]; if(cb[1]<=cb[0])continue; const m=merged[merged.length-1]; if(m&&cb[0]<=m[1])m[1]=Math.max(m[1],cb[1]); else merged.push(cb);}
   let remain=0, cur=lo; for(const m of merged){remain=Math.max(remain,m[0]-cur);cur=Math.max(cur,m[1]);} remain=Math.max(remain,hi-cur);
-  const lv=remain>=4?"ok":remain>=3?"warn":"ng";
-  remain=clearanceDisplay(remain);
+  const result=BimProject.clearance(remain),lv=result.lv;
+  remain=result.remain;
   vehs.forEach(v=>{U.cobj[v.ci]._roadRemain={ri,remain,lv};});
   res.push({ri,W,n:vehs.length,remain,lv});
  });
@@ -1057,14 +1049,14 @@ function rebuild(){
   if(Math.abs(lx)>sw/2||Math.abs(lz)>sd/2)return 0;  // 敷地外は0
   return terrainH(lx,lz,sw,sd,hh);
  };
- const rw=Math.min(20,Math.max(4,numv(U.road.w,8)));
+ const rw=BimProject.roadWidth(numv(U.road.w,8));
  const roadDx=numv(U.road.dx,0), roadDz=numv(U.road.dz,0), roadRy=numv(U.road.ry,0)*Math.PI/180;
  const roadZ=sdz+sd/2+1.6+rw/2+roadDz;     // 車道中心Z（オフセット込み）
  const roadCx=sdx+roadDx;                   // 車道中心X（オフセット込み）
  // ── 自分で引いた道路（折れ線＋幅員）：地図・図面の実際の道路をなぞったもの ──
  (U.roads||[]).forEach((r,ri)=>{
   const pts=r.pts||[]; if(pts.length<2)return;
-  const w=Math.min(20,Math.max(3,numv(r.w,6))); const rg=new THREE.Group(); rg.userData.dragKey="rd:"+ri;
+  const w=BimProject.roadWidth(r.w); const rg=new THREE.Group(); rg.userData.dragKey="rd:"+ri;
   const ox=sdx+numv(r.dx,0), oz=sdz+numv(r.dz,0); rg.position.set(ox,0,oz); rg.rotation.y=numv(r.ry,0)*Math.PI/180;
   const hasUnder=!!(U.under&&U.under.tex&&U.under.show!==false);
   const rmat=L?new THREE.MeshBasicMaterial({color:0xffffff}):new THREE.MeshLambertMaterial({color:(U.sel==="rd:"+ri||(U.sel||"").startsWith("rpt:"+ri+":"))?0x4B82FF:0x3f4752,transparent:hasUnder,opacity:hasUnder?0.66:1});
@@ -1198,17 +1190,14 @@ function rebuild(){
 
  // 建物ブロック
  const isApt=U.p.use.startsWith("共同住宅"), isOff=(U.p.use==="事務所"||U.p.use==="店舗");
- let entDone=false, frontMax=0, sumFloorArea=0, maxFloors=0;
+ let entDone=false, frontMax=0;
  if(U.tw.mode!=="demo") U.blocks.forEach((b,bi)=>{
   const f1=Math.max(1,Math.round(posv(b.f1,1)));
   const f2=Math.min(floorsAll,Math.max(f1,Math.round(posv(b.f2,f1))));
-  const nFfull=f2-f1+1;
+  if(f2<f1)return;
   // ───── 自由多角形ブロック ─────
   if(b.shape==="poly" && Array.isArray(b.poly) && b.poly.length>=3){
    const pts=rotPts(b.poly,b.ry); // [{x,z}...] m単位（ブロック原点基準・回転適用済み）
-   // 多角形面積（シューレース公式・x-z平面）
-   const area=footprintArea(b);
-   sumFloorArea+=area*nFfull; maxFloors=Math.max(maxFloors,f2);
    const bTo=Math.min(f2,built); if(bTo<f1)return;
    const nF=bTo-f1+1, bh=nF*fh, y0=gl+(f1-1)*fh;
    const shape=new THREE.Shape();
@@ -1281,7 +1270,7 @@ function rebuild(){
   }
   const W=posv(b.w, Math.sqrt(posv(b.area,200)*posv(b.ratio,1.5)));
   const D=posv(b.d, Math.sqrt(posv(b.area,200)/posv(b.ratio,1.5)));
-  sumFloorArea+=W*D*nFfull; maxFloors=Math.max(maxFloors,f2);
+
   const bTo=Math.min(f2,built); if(bTo<f1)return;
   const dx=sdx+numv(b.dx,0), dz=sdz+numv(b.dz,0), ry=numv(b.ry,0)*Math.PI/180;
   frontMax=Math.max(frontMax,dz+Math.max(W,D)/2);
@@ -1376,7 +1365,8 @@ function rebuild(){
   dg.position.set(sdx+numv(U.demo.dx,0),0,sdz+numv(U.demo.dz,0)); dg.rotation.y=numv(U.demo.ry,0)*Math.PI/180; g.add(dg); dragMap.demo=dg;
   frontMax=Math.max(frontMax,sdz+numv(U.demo.dz,0)+dd/2);
  }
- U._stats={floorArea:sumFloorArea, maxFloors};
+ const geom=projectMetrics().geometry;
+ U._stats={floorArea:geom.floor,maxFloors:geom.maxFloors};
  // 斜線制限ガイド（道路斜線・隣地斜線の簡易可視化）
  if(U.guide.show&&!L){
   const slope=(grad,fromZ,sign)=>{ // 境界線(z=fromZ)から勾配gradで立ち上がる半透明斜面
@@ -1392,7 +1382,7 @@ function rebuild(){
    g.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xF2A33C})));
   };
   // 道路斜線：前面道路の反対側境界から（簡易に敷地前面+道路幅で代用）
-  const rw2=Math.min(20,Math.max(4,numv(U.road.w,8)));
+  const rw2=BimProject.roadWidth(numv(U.road.w,8));
   slope(numv(U.guide.road,1.25), sdz+sd/2+1.6+rw2, +1);   // 前面（道路側）
   // 隣地斜線：背面・側面の隣地境界から（立ち上がり20m+勾配）
   slope(numv(U.guide.nbor,1.25), sdz-sd/2, -1);           // 背面（隣地側）
@@ -2214,6 +2204,7 @@ function loadProjectJSON(file){
    if(!U.demo)U.demo={w:22,d:14,h:9,dx:0,dz:0,ry:0};
    (U.blocks||[]).forEach(b=>{if(b.w==null){const A=posv(b.area,200),r=posv(b.ratio,1.5);b.w=+Math.sqrt(A*r).toFixed(1);b.d=+Math.sqrt(A/r).toFixed(1);}if(b.ry==null)b.ry=0;});
    (U.nbs||[]).forEach(n=>{if(n.ry==null)n.ry=0;});
+   if(typeof closeStart==="function")closeStart();
    rebuild();renderPanel();U.auto=false;renderBar();
    beginDraft();
    toast(embedded?"図面画像と案件を読み込みました":U.under.sourceName?"案件を読み込みました。元図は再添付してください":"案件データを読み込みました","ok");
@@ -2561,7 +2552,7 @@ const _hist=[]; let _histLast=0, _histKey="";
 const _SNAP_SKIP=(k)=>(k==="tex"||k==="raw"||k==="ents"||k==="_warn"||k==="_stats"||k==="_dimDist"||k==="_exporting"||k==="_titleMin"||k==="_acc"||k==="_hudMin"||k==="_pileCount"||k==="_pileNote"||k==="_crop"||k==="_mEdit"||k==="_snapHit"||k==="_toolsMin"||k==="_layersOpen"||k==="_cobjGroup"||k==="_roadClear"||k==="_roadRemain"||k==="sel"||k==="polyInput"||k==="calib"||k==="gsiStatus");
 // key: 同じ操作（スライダー連続など）は700ms以内なら1回にまとめる
 function snapshot(key){
- if(!draftId&&!draftDemo&&!document.body.classList.contains("start-open")&&document.getElementById("start")?.classList.contains("hide"))beginDraft();
+ if(drafts.canStart()&&!document.body.classList.contains("start-open")&&document.getElementById("start")?.classList.contains("hide"))beginDraft();
  const now=Date.now();
  if(key&&key===_histKey&&now-_histLast<700){_histLast=now;return;}
  try{
@@ -2588,54 +2579,26 @@ function undo(){
 }
 window.undo=undo;
 // ───── 自動退避（下書き）：端末内(localStorage)に直近状態を保持。閉じても復元できる ─────
-const DRAFT_KEY="bimgen_draft", DRAFT_OFF="bimgen_draft_off";
-let _draftT=null;
-function draftEnabled(){try{return localStorage.getItem(DRAFT_OFF)!=="1";}catch(e){return false;}}
-const PREVIOUS_DRAFT="bimgen_previous_draft";
-let draftId=null, draftLast="", draftWarned=false, draftDemo=false;
-function beginDraft(id){
- draftId=id||Date.now()+"-"+Math.random().toString(36).slice(2);
- draftLast="";draftWarned=false;draftDemo=false;
- scheduleDraft();
-}
-function stopDraft(demo=false){
- clearTimeout(_draftT);draftId=null;draftLast="";draftDemo=demo;
-}
-function draftFailure(){
- if(!draftWarned)toast("自動退避に失敗しました。案件をファイルに保存してください","err");
- draftWarned=true;
-}
+const DRAFT_KEY="bimgen_draft";
+let _draftT=null,draftWarned=false;
+const drafts=createDrafts(()=>localStorage,({status})=>{
+ if(status==="error"&&!draftWarned)toast("自動退避に失敗しました。案件をファイルに保存してください","err");
+ draftWarned=status==="error";
+ window.refreshDraftLabel?.();
+});
+const PREVIOUS_DRAFT=drafts.backup;
+function draftEnabled(){return drafts.enabled();}
+function beginDraft(id){drafts.begin(id);scheduleDraft();}
+function stopDraft(demo=false){clearTimeout(_draftT);drafts.stop(demo);}
 function saveDraft(){
- if(!draftId||draftDemo)return;
- try{
-  if(localStorage.getItem(DRAFT_OFF)==="1")return;
-  const s=JSON.stringify(U,(k,v)=>_SNAP_SKIP(k)?undefined:v);
-  if(s===draftLast)return;
-  const next={id:draftId,savedAt:Date.now(),name:U.p.name||"",data:s};
-  const previous=readDraft();
-  if(previous&&previous.id!==draftId&&previous.data!==s){
-   // Never discard the old backup when the new draft exceeds the storage quota.
-   const oldBackup=localStorage.getItem(PREVIOUS_DRAFT);
-   try{
-    localStorage.setItem(PREVIOUS_DRAFT,JSON.stringify(previous));
-    localStorage.setItem(DRAFT_KEY,JSON.stringify(next));
-   }catch(e){
-    if(oldBackup==null)localStorage.removeItem(PREVIOUS_DRAFT);
-    else localStorage.setItem(PREVIOUS_DRAFT,oldBackup);
-    throw e;
-   }
-  }else localStorage.setItem(DRAFT_KEY,JSON.stringify(next));
-
-  draftLast=s;draftWarned=false;
-  if(isTutorialFinishCandidate(U))cacheTutorialFinishState(U);
- }catch(e){draftFailure();}
+ if(drafts.save(()=>JSON.stringify(U,(k,v)=>_SNAP_SKIP(k)?undefined:v),U.p.name||"")&&isTutorialFinishCandidate(U))cacheTutorialFinishState(U);
 }
 function scheduleDraft(){clearTimeout(_draftT);_draftT=setTimeout(saveDraft,2000);}
 setInterval(saveDraft,15000);
 window.addEventListener("beforeunload",saveDraft);
 window.addEventListener("pagehide",saveDraft);                       // iOS/Android：タブ切替・閉じる
 document.addEventListener("visibilitychange",()=>{if(document.hidden)saveDraft();});
-function readDraft(key=DRAFT_KEY){try{const j=localStorage.getItem(key);return j?JSON.parse(j):null;}catch(e){return null;}}
+function readDraft(key=DRAFT_KEY){return drafts.read(key);}
 const TUTORIAL_FINISH_KEY="bimgen_tutorial_finish_profile_v1";
 function isTutorialFinishCandidate(p){
  try{
@@ -2682,9 +2645,15 @@ window.restoreDraft=(previous=false)=>{
   toast("前回の続きを復元しました（"+new Date(d.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"）"+(U.under.sourceName?" 元図は再添付してください":""),"ok");
  }catch(e){toast("下書きの復元に失敗しました","err");}
 };
-window.setDraftEnabled=(on)=>{try{if(on){localStorage.removeItem(DRAFT_OFF);draftLast="";}else{localStorage.setItem(DRAFT_OFF,"1");localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(PREVIOUS_DRAFT);}}catch(e){draftFailure();return;}
- toast(on?"自動退避をオンにしました":"自動退避をオフにし、下書きを削除しました");};
-window.clearDraft=()=>{stopDraft();try{localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(PREVIOUS_DRAFT);}catch(e){draftFailure();return;}toast("下書きを削除しました");if(typeof openStart==="function")openStart();};
+window.setDraftEnabled=on=>{
+ try{drafts.setEnabled(on);if(on)scheduleDraft();}
+ catch{toast("自動退避の設定を更新できませんでした","err");return;}
+ toast(on?"自動退避をオンにしました":"自動退避をオフにし、下書きを削除しました");
+};
+window.clearDraft=()=>{
+ try{drafts.clear();stopDraft();}catch{toast("下書きを削除できませんでした","err");return;}
+ toast("下書きを削除しました");if(typeof openStart==="function")openStart();
+};
 document.addEventListener("keydown",(e)=>{
  const tg=e.target; const inField=tg&&(tg.tagName==="INPUT"||tg.tagName==="TEXTAREA"||tg.tagName==="SELECT");
  if(U.polyInput&&U.polyInput.on&&!inField){
@@ -2698,7 +2667,7 @@ document.addEventListener("keydown",(e)=>{
  if((e.ctrlKey||e.metaKey)&&(e.key==="d"||e.key==="D")&&U.sel&&!inField){e.preventDefault();duplicateSel();return;}
  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==="z"||e.key==="Z")){
   const t=e.target; if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"))return;
-  e.preventDefault(); undo();
+  e.preventDefault(); if(window.FLOW?.on&&window.flowBackOne)flowBackOne();else undo();
  }
 });
 
@@ -3004,7 +2973,7 @@ window.delCO=(i)=>{snapshot();const before=cobjGroup().slice();U.cobj.splice(i,1
 window.addSub=(kind)=>{
  snapshot();
  const sdz2=numv(U.site.dz,0),sd2=posv(U.site.d,18);
- const rw=Math.min(20,Math.max(4,numv(U.road.w,8)));
+ const rw=BimProject.roadWidth(numv(U.road.w,8));
  // 既定位置＝前面道路の中心線上（埋設物は道路下に多いため）。道路の移動オフセットも反映
  const roadZ=sdz2+sd2/2+1.6+rw/2+numv(U.road.dz,0);
  const roadX=numv(U.site.dx,0)+numv(U.road.dx,0);
@@ -3030,7 +2999,7 @@ window.setPage=async(v)=>{
 function updateShoshiChips(){
  const box=$("#shoshi-auto"); if(!box)return;
  const siteA = posv(U.p.siteArea,0) || siteArea();
- const tA = posv(U.p.tArea,0), bA = posv(U.p.bldgArea,0), prA = posv(U.p.privArea,0), un = Math.round(posv(U.p.units,0));
+ const tA = projectMetrics().floor, bA = buildingArea(), prA = posv(U.p.privArea,0), un = Math.round(posv(U.p.units,0));
  const farCalc = siteA>0 && tA>0 ? (tA/siteA*100) : null;
  const bcrCalc = siteA>0 && bA>0 ? (bA/siteA*100) : null;
  const effRate = tA>0 && prA>0 ? (prA/tA*100) : null;
@@ -3083,8 +3052,8 @@ function renderPanel(){
  if(U.tab==="諸元"){
   // 自動算出プレビュー用の値
   const siteA = posv(U.p.siteArea,0) || siteArea();
-  const tA = posv(U.p.tArea,0);
-  const bA = posv(U.p.bldgArea,0);
+  const tA = projectMetrics().floor;
+  const bA = buildingArea();
   const prA = posv(U.p.privArea,0);
   const un = Math.round(posv(U.p.units,0));
   const farCalc = siteA>0 && tA>0 ? (tA/siteA*100) : null;       // 容積率
@@ -3234,7 +3203,7 @@ function renderPanel(){
   ${(U.roads||[]).map((r,i)=>{const sel=(U.sel==="rd:"+i||(U.sel||"").startsWith("rpt:"+i+":"));let len=0;for(let k=0;k<(r.pts||[]).length-1;k++)len+=Math.hypot(r.pts[k+1].x-r.pts[k].x,r.pts[k+1].z-r.pts[k].z);
     return `<div class="card" style="${sel?'border-color:#F2A33C;background:#FFFBF0':''}" onclick="U.sel='rd:${i}';rebuild();renderPanel()">
      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:11.5px">道路 ${i+1}　${len.toFixed(0)}m・${(r.pts||[]).length}点</b><button class="del" onclick="event.stopPropagation();snapshot();U.roads.splice(${i},1);U.sel=null;rebuild();renderPanel()">削除</button></div>
-     ${SL("幅員 m",r.w,`(v)=>{U.roads[${i}].w=v;rebuildThrottled();}`,3,20,0.5)}
+     ${SL("幅員 m",r.w,`(v)=>{U.roads[${i}].w=v;rebuildThrottled();}`,3,40,0.1)}
      <div class="grid2">${SL("歩道 左 m",numv(r.walkL,0),`(v)=>{U.roads[${i}].walkL=v;rebuildThrottled();}`,0,6,0.5)}${SL("歩道 右 m",numv(r.walkR,0),`(v)=>{U.roads[${i}].walkR=v;rebuildThrottled();}`,0,6,0.5)}</div>
      <div style="font-size:10px;color:var(--mut)">選択中は青い頂点をドラッグで修正（他の角に吸着）。道路全体は面をドラッグで移動。歩道は0で非表示。</div></div>`;}).join("")}
   ${(U.roads||[]).length?`<div class="hint" style="margin:0 0 8px">※道路使用検討（縦列・残車道幅）は下の「前面道路 幅員」の値で計算します。実道路の幅を合わせてください。</div>`:""}
@@ -3243,7 +3212,7 @@ function renderPanel(){
   ${CK("自動の前面道路を表示する",U.road.show!==false,"(v)=>S('road.show',v)")}
   ${U.road.show!==false?CK("自動道路の歩道も表示する",!!U.road.walkShow,"(v)=>S('road.walkShow',v)"):""}
   <div style="font-size:10px;color:var(--mut);margin:-2px 0 8px">地図や図面を下敷きにして道路もそこに写っている場合は、オフにすると重なりません。</div>
-  ${SL("前面道路 幅員 m",U.road.w,"(v)=>S('road.w',v)",4,20,0.5)}
+  ${SL("前面道路 幅員 m",U.road.w,"(v)=>S('road.w',v)",3,40,0.1)}
   ${SL("道路の傾斜（左→右の高低差 m）",U.road.slope,"(v)=>S('road.slope',v)",-3,3,0.1)}
   ${(()=>{const rs=numv(U.road.slope,0);if(Math.abs(rs)<0.05)return `<div style="font-size:10px;color:var(--mut);margin:-2px 0 6px">道路は水平です。坂道の場合は上のスライダーで高低差を設定。</div>`;
     const len=posv(U.site.w,25)+10;const grade=Math.abs(rs)/len*100;
@@ -3282,7 +3251,7 @@ function renderPanel(){
   <div style="background:#f3f5f8;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0">
    <div style="font-size:10.5px;font-weight:700;color:var(--navy);margin-bottom:3px">縦列配置（前後に2台）</div>
    ${judge("必要な縦列長",rwc.lineLen+" m",null)}
-   ${judge("敷地間口 "+rwc.front+"m に収まる",rwc.fitFront==null?"—":(rwc.fitFront?"収まる":"はみ出す"),rwc.fitFront)}
+   ${judge(rwc.front==null?"有効間口（未設定）":"敷地間口 "+rwc.front+"m に収まる",rwc.fitFront==null?"—":(rwc.fitFront?"収まる":"はみ出す"),rwc.fitFront)}
   </div>
   ${SL("歩道へ乗り上げる幅 m",U.roadwork.mountUp,"(v)=>{S('roadwork.mountUp',v,false);renderPanel()}",0,3,0.5)}
   <div style="background:#f3f5f8;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0">
@@ -3479,7 +3448,7 @@ function renderPanel(){
    ${U.grid.show?SL("グリッド間隔 m",U.grid.size,"(v)=>S('grid.size',v)",0.5,10,0.5):""}
    <div style="border-top:1px solid var(--hair);margin:8px 0 6px"></div>
    <div style="font-size:10.5px;font-weight:600;color:var(--mut);margin-bottom:3px">道路条件（歩行帯・干渉判定）</div>
-   ${SL("車道 幅員 m",U.roadcond.lane,"(v)=>{S('roadcond.lane',v,false);S('road.w',v);}",4,20,0.5)}
+   ${SL("車道 幅員 m",U.roadcond.lane,"(v)=>{S('roadcond.lane',v,false);S('road.w',v);}",3,40,0.1)}
    ${SL("歩道 幅員 m",U.roadcond.walk,"(v)=>S('roadcond.walk',v)",0,6,0.5)}
    ${CK("歩行帯を緑帯で表示",!!U.roadcond.showWalk,"(v)=>S('roadcond.showWalk',v)")}
    <div class="hint">歩道幅から歩行帯を判定し、重機が重なると赤く警告します（緑帯は非表示でも判定は働きます）。</div>
@@ -3562,17 +3531,21 @@ function renderPanel(){
 // 判定項目を集約（検討シート出力でも共用）
 function collectChecks(){
  const out=[];
+ const metrics=projectMetrics(),g=metrics.geometry;
+ if(g.badSite||g.invalid)out.push({cat:"形状",label:"図形の確認",val:g.badSite?"敷地":"建物",lv:"ng",note:"交差、頂点、階数の範囲を確認してください。"});
+ if(g.overlap>0.01)out.push({cat:"形状",label:"同じ階の重なり",val:g.overlap.toFixed(1)+"㎡",lv:"warn",note:"延床の自動計算では重複分を除きました。配置を確認してください。"});
+ for(const m of metrics.metrics)if(m.delta!=null&&Math.abs(m.delta)>=0.1)out.push({cat:"諸元",label:m.label+"の差",val:(m.delta>0?"+":"")+m.delta.toFixed(1)+"㎡",lv:"warn",note:"入力 "+m.input.toFixed(1)+"㎡ を採用。図形 "+m.model.toFixed(1)+"㎡。"});
  if(needsScale())out.push({cat:"図面",label:"縮尺",val:"未確認",lv:"ng",note:"寸法合わせをしてください"});
  // 1) 道路使用（生コン車＋ポンプ車）
- try{const r=roadworkCalc();
-  out.push({cat:"道路使用",label:"縦列（ミキサー+ポンプ）",val:`必要${r.lineLen}m / 間口${r.front}m`,lv:r.fitFront===null?"na":(r.fitFront?"ok":"ng"),
-    note:r.fitFront?"間口内に収まる":"間口に収まらない→分割搬入・横並び検討"});
+ if(U.road.show!==false)try{const r=roadworkCalc();
+  out.push({cat:"道路使用",label:"縦列（ミキサー+ポンプ）",val:`必要${r.lineLen}m / 間口${r.front==null?"未設定":r.front+"m"}`,lv:r.fitFront===null?"warn":(r.fitFront?"ok":"ng"),
+    note:r.fitFront==null?"道路使用で有効間口を入力してください":r.fitFront?"間口内に収まる":"間口に収まらない→分割搬入・横並び検討"});
   out.push({cat:"道路使用",label:"残車道幅",val:`${r.remain}m（道路${r.roadW}m）`,lv:r.emgOK?"ok":(r.passOK?"warn":"ng"),
-    note:r.emgOK?"緊急車両4m確保":(r.passOK?"すれ違い3m可・緊急車両4m未満":"3m未満→片側交互通行・道路使用許可要")});
+    note:r.emgOK?"残り幅4m以上":(r.passOK?"残り幅3m以上4m未満":"残り幅3m未満・条件を確認")});
  }catch(e){}
  // 1b) なぞった道路の残り幅（車両がある道路だけ）
  (U._roadClear||[]).forEach(r=>{if(r.n>0)out.push({cat:"道路使用",label:`道路${r.ri+1} 残り幅`,val:`${r.remain}m（幅${r.W}m・${r.n}台）`,lv:r.lv,
-   note:r.lv==="ok"?"緊急車両4m確保":r.lv==="warn"?"すれ違い3m可・緊急車両4m未満":"3m未満→片側交互通行・道路使用許可・誘導員"});});
+   note:r.lv==="ok"?"残り幅4m以上":r.lv==="warn"?"残り幅3m以上4m未満":"残り幅3m未満・条件を確認"});});
  // 2) 敷地勾配
  try{const si=slopeInfo();const g=Math.max(si.gradeZ,si.gradeX);
   if(si.diff>=0.05)out.push({cat:"地形",label:"敷地勾配",val:`高低差${si.diff.toFixed(2)}m / ${g.toFixed(1)}%`,lv:g>10?"ng":(g>5?"warn":"ok"),
@@ -3585,15 +3558,14 @@ function collectChecks(){
  const nWarn=phaseObjs.filter(c=>c._warn).length;
  if(phaseObjs.length)out.push({cat:"施工",label:"歩行帯との干渉",val:nWarn?`${nWarn}台が干渉`:"干渉なし",lv:nWarn?"ng":"ok",note:nWarn?"配置変更または歩行者誘導計画":"問題なし"});
  // 4) 法規（建蔽率・容積率：目安値と比較）
- try{const site=posv(U.p.siteArea,0)||siteArea();const st=U._stats||{floorArea:0};
-  const tFloor=posv(U.p.tArea,0)||st.floorArea;
- const bcArea=buildingArea();
-  if(site>0){const bcr=bcArea/site*100,far=tFloor/site*100;
+ try{const {site,building:bcArea,floor:tFloor}=metrics;
+  if(!site||!bcArea||!tFloor)out.push({cat:"諸元",label:"面積の確認",val:"未入力",lv:"warn",note:"敷地・建築・延床の不足分を入力するか、図形を作成してください。"});
+  if(site>0){const {bcr,far}=metrics;
    const bl=posv(U.p.bcrLimit,0), fl=posv(U.p.farLimit,0);   // 任意の限度（緩和込み）。0なら目安判定
-   if(bl>0)out.push({cat:"法規",label:`建蔽率（限度${bl}%）`,val:`${bcr.toFixed(0)}%`,lv:bcr>bl?"ng":(bcr>bl-5?"warn":"ok"),note:bcr>bl?"限度超過→建築面積の見直し":(bcr>bl-5?"限度まで余裕5%未満":"限度内")});
-   else out.push({cat:"法規",label:"建蔽率",val:`${bcr.toFixed(0)}%`,lv:bcr>80?"ng":(bcr>60?"warn":"ok"),note:bcr>60?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内"});
-   if(fl>0)out.push({cat:"法規",label:`容積率（限度${fl}%）`,val:`${far.toFixed(0)}%`,lv:far>fl?"ng":(far>fl-20?"warn":"ok"),note:far>fl?"限度超過→延床の見直し":(far>fl-20?"限度まで余裕20%未満":"限度内")});
-   else out.push({cat:"法規",label:"容積率",val:`${far.toFixed(0)}%`,lv:far>500?"ng":(far>300?"warn":"ok"),note:far>500?"用途地域の限度を超える可能性大":(far>300?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内")});}
+   if(bcr!=null&&bl>0)out.push({cat:"法規",label:`建蔽率（限度${bl}%）`,val:ratioValue(bcr),lv:bcr>bl?"ng":(bcr>bl-5?"warn":"ok"),note:bcr>bl?"限度超過→建築面積の見直し":(bcr>bl-5?"限度まで余裕5%未満":"限度内")});
+   else if(bcr!=null)out.push({cat:"法規",label:"建蔽率",val:ratioValue(bcr),lv:bcr>80?"ng":(bcr>60?"warn":"ok"),note:bcr>60?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内"});
+   if(far!=null&&fl>0)out.push({cat:"法規",label:`容積率（限度${fl}%）`,val:ratioValue(far),lv:far>fl?"ng":(far>fl-20?"warn":"ok"),note:far>fl?"限度超過→延床の見直し":(far>fl-20?"限度まで余裕20%未満":"限度内")});
+   else if(far!=null)out.push({cat:"法規",label:"容積率",val:ratioValue(far),lv:far>500?"ng":(far>300?"warn":"ok"),note:far>500?"用途地域の限度を超える可能性大":(far>300?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内")});}
  }catch(e){}
  return out;
 }
@@ -3640,12 +3612,11 @@ function renderTitle(){
  const _te=document.getElementById("title");if(_te)_te.style.display="";
  renderHUD(); if(typeof renderSelCard==="function")renderSelCard(); if(document.body.classList.contains("simple")&&typeof renderMobile==="function")renderMobile();
  const modeLabel={build:`仮設計画イメージ（${Math.min(U.p.floors,U.tw.step)}階 躯体時）`,demo:"既存解体フェーズ ― 重機配置検討",retain:`山留め・掘削フェーズ（GL-${numv(U.tw.pitDepth,4)}m）`,pile:"杭工事フェーズ ― 杭配置・既存杭の重ね合わせ",steel:`鉄骨建て方フェーズ（〜${Math.min(U.p.floors,U.tw.step)}階）`,plan:"BimGen ― 営業概算BIM"}[U.tw.mode]||"BimGen";
- const st=U._stats||{floorArea:0,maxFloors:0};
  // 敷地面積・建築面積は実測値（諸元入力）を優先、空欄なら形状から算出
- const site = posv(U.p.siteArea,0) || siteArea();
+ const site = projectMetrics().site;
  const bcArea=buildingArea();
  // 延床は実測値（諸元）を優先、空欄なら形状概算
- const tFloor = posv(U.p.tArea,0) || st.floorArea;
+ const tFloor = projectMetrics().floor;
  const far=site>0?(tFloor/site*100):0, bcr=site>0?(bcArea/site*100):0;
  const barColor=(v,limit)=>v>limit?"#B0433A":"#2E7D5B";
  // 追加指標
@@ -3663,8 +3634,8 @@ function renderTitle(){
  const dash=U.tw.mode==="demo"?"":`<div style="margin-top:6px;border-top:1px dashed var(--line);padding-top:5px">
    ${row("延床面積"+(posv(U.p.tArea,0)?"":"(概算)"), tFloor.toFixed(0)+" m²")}
    ${row("建築面積"+(posv(U.p.bldgArea,0)?"":"(1F相当)"), bcArea.toFixed(0)+" m²")}
-   ${rowC("建蔽率", bcr.toFixed(0)+" %", barColor(bcr,60))}
-   ${rowC("容積率", far.toFixed(0)+" %", barColor(far,300))}
+   ${rowC("建蔽率", ratioValue(projectMetrics().bcr), barColor(bcr,posv(U.p.bcrLimit,60)))}
+   ${rowC("容積率", ratioValue(projectMetrics().far), barColor(far,posv(U.p.farLimit,300)))}
    ${extra}
    <div style="font-size:8.5px;color:var(--mut);margin-top:2px">敷地${site.toFixed(0)}m²${posv(U.p.siteArea,0)?"(入力値)":"(形状から)"}に対する値${posv(U.p.tArea,0)?"":"・延床は形状概算"}</div></div>`;
  $("#title").innerHTML=`<div class="h" style="display:flex;justify-content:space-between;align-items:center"><span>${modeLabel}</span><span id="title-toggle" style="cursor:pointer;padding:0 4px;font-size:13px" onclick="const opening=!!U._titleMin;U._titleMin=!U._titleMin;if(opening)closeRightSurfaces('title');renderTitle()">${U._titleMin?"＋":"−"}</span></div><div class="b" style="${U._titleMin?"display:none":""}">
@@ -3700,10 +3671,9 @@ function _dl(filename, text, mime){
 function buildBIMMeta(){
  const floorsAll=Math.min(60,Math.max(1,Math.round(posv(U.p.floors,14))));
  const H=posv(U.p.height,42), fh=+(H/floorsAll).toFixed(3);
- const site = posv(U.p.siteArea,0) || siteArea();
- const st=U._stats||{floorArea:0,maxFloors:0};
+ const site = projectMetrics().site;
  const bcArea=buildingArea();
- const tFloor = posv(U.p.tArea,0) || st.floorArea;
+ const tFloor = projectMetrics().floor;
  const prA=posv(U.p.privArea,0), consA=posv(U.p.consArea,0), un=Math.round(posv(U.p.units,0));
  return {
   generator:"BimGen", appVersion:APP_VER, schema:"bsbim-2", exportedAt:new Date().toISOString(),
@@ -3727,11 +3697,11 @@ function buildBIMMeta(){
                gradeLeftRight_pct:+slopeInfo().gradeX.toFixed(1), direction:U.site.slopeDir||"flat"},
         roadSlope_m:numv(U.road.slope,0),
         origin:{dx:numv(U.site.dx,0), dz:numv(U.site.dz,0)}},
-  legal:{buildingCoverage_pct:site>0?+(bcArea/site*100).toFixed(1):null,
-         floorAreaRatio_pct:site>0?+(tFloor/site*100).toFixed(1):null},
-  road:{width_m:posv(U.road.w,8), side:U.road.side, autoRoadShown:U.road.show!==false, sidewalkShown:!!U.road.walkShow, sidewalkWidth_m:numv(U.road.walkW,1.6),
+  legal:{buildingCoverage_pct:projectMetrics().bcr,
+         floorAreaRatio_pct:projectMetrics().far},
+  road:{width_m:BimProject.roadWidth(numv(U.road.w,8)), side:U.road.side, autoRoadShown:U.road.show!==false, sidewalkShown:!!U.road.walkShow, sidewalkWidth_m:numv(U.road.walkW,1.6),
         offset_m:{dx:numv(U.road.dx,0),dz:numv(U.road.dz,0)}, rotation_deg:numv(U.road.ry,0)},
-  roadUse:(()=>{try{const r=roadworkCalc();return {mixer:U.roadwork.mixerSize,pump:U.roadwork.pumpSize,mountUp_m:numv(U.roadwork.mountUp,0),
+  roadUse:(()=>{try{if(U.road.show===false)return null;const r=roadworkCalc();return {mixer:U.roadwork.mixerSize,pump:U.roadwork.pumpSize,mountUp_m:numv(U.roadwork.mountUp,0),
         lineLength_m:r.lineLen, frontage_m:r.front, fitsFrontage:r.fitFront, remainingLane_m:r.remain, emergency4mOK:r.emgOK, passing3mOK:r.passOK,
         permits:{police:U.roadwork.permitPolice||"",roadAdmin:U.roadwork.permitRoad||"",office:U.roadwork.permitOffice||""}};}catch(e){return null;}})(),
   geo:{elevation_m:U.geo&&U.geo.elev!=null?U.geo.elev:null, label:U.geo?U.geo.name:"", lat:U.geo&&U.geo.lat!=null?U.geo.lat:null, lon:U.geo&&U.geo.lon!=null?U.geo.lon:null,
@@ -3747,7 +3717,7 @@ function buildBIMMeta(){
     color:a.color, x_m:numv(a.x,0), z_m:numv(a.z,0),
     width_m:a.type==="zone"?posv(a.w,6):null, depth_m:a.type==="zone"?posv(a.d,6):null,
     rotation_deg:numv(a.ry,0)})),
-  roads_traced:(U.roads||[]).map((r,i)=>{const rc=(U._roadClear||[]).find(x=>x.ri===i);return {id:"road"+(i+1), width_m:numv(r.w,6), sidewalk_m:{left:numv(r.walkL,0),right:numv(r.walkR,0)},
+  roads_traced:(U.roads||[]).map((r,i)=>{const rc=(U._roadClear||[]).find(x=>x.ri===i);return {id:"road"+(i+1), width_m:BimProject.roadWidth(r.w), sidewalk_m:{left:numv(r.walkL,0),right:numv(r.walkR,0)},
     offset_m:{dx:numv(r.dx,0),dz:numv(r.dz,0)}, rotation_deg:numv(r.ry,0), centerline_m:(r.pts||[]).map(p=>({x:numv(p.x,0),z:numv(p.z,0)})),
     clearance:rc&&rc.n?{vehicles:rc.n,remaining_m:rc.remain,level:rc.lv}:null};}),
   constructionObjects:(U.cobj||[]).map((c,i)=>{const t=COBJ_TYPES[c.type]||{};const sz=cobjSize(c.type,c.size)||{};return {id:"obj"+(i+1), type:c.type, label:t.label||c.type, sizeKey:c.size, sizeLabel:sz.label||null,
@@ -3865,7 +3835,7 @@ function ifcExport(){
  (U.cobj||[]).forEach((c,i)=>{const t=COBJ_TYPES[c.type]||{};const sz=cobjSize(c.type,c.size)||{};const w=posv(c.w,sz.w||2),d=posv(c.d,sz.d||5),h=posv(c.h,sz.h||2);
   const pr=add(`IFCBUILDINGELEMENTPROXY(${guid()},${OH},${S((t.label||c.type)+" "+(sz.label||""))},${S("施工オブジェクト（仮設・重機・車両）")},$,${place(sitePl,0,0,0)},${extrude(rectPts(numv(c.x,0),numv(c.z,0),w,d,c.ry),0,h)},$,$)`);
   pset(pr,"BimGen_ConstructionObject",[["種別",t.label||c.type],["サイズ",sz.label||c.size],["幅_m",w],["長さ_m",d],["高さ_m",h],["向き_deg",numv(c.ry,0)]]);siteEls.push(pr);});
- (U.roads||[]).forEach((r,i)=>{const pts=rotPts(r.pts||[],r.ry);const ox=sdx+numv(r.dx,0),oz=sdz+numv(r.dz,0);const W=numv(r.w,6);
+ (U.roads||[]).forEach((r,i)=>{const pts=rotPts(r.pts||[],r.ry);const ox=sdx+numv(r.dx,0),oz=sdz+numv(r.dz,0);const W=BimProject.roadWidth(r.w);
   for(let k=0;k<pts.length-1;k++){const a2=pts[k],b2=pts[k+1];const len=Math.hypot(b2.x-a2.x,b2.z-a2.z);if(len<0.05)continue;const ang=Math.atan2(-(b2.z-a2.z),b2.x-a2.x)*180/Math.PI;
    const pr=add(`IFCBUILDINGELEMENTPROXY(${guid()},${OH},${S("道路"+(i+1)+" 区間"+(k+1))},${S("なぞった道路（幅員"+W+"m）")},$,${place(sitePl,0,0,0)},${extrude(rectPts(ox+(a2.x+b2.x)/2,oz+(a2.z+b2.z)/2,len,W,ang),-0.1,0.1)},$,$)`);siteEls.push(pr);}});
  if(siteEls.length)add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid()},${OH},$,$,(${siteEls.join(",")}),${site})`);
@@ -3883,6 +3853,7 @@ DATA;
  return head+E.join("\n")+"\nENDSEC;\nEND-ISO-10303-21;\n";
 }
 window.exportIFC=()=>{
+ if(needsScale()||window.FLOW?.busy){toast("図面の読み込みと寸法合わせを完了してください","err");return;}
  try{const txt=ifcExport();_dl(`${(U.p.name||"BimGen").replace(/[\\/:*?"<>|]/g,"_")}.ifc`,txt,"application/x-step");
   toast("IFC（IFC2X3）を出力しました。GLOOBE等で「IFC読込」してください。階・床・ボリューム・敷地・仮設が入っています","ok");}
  catch(e){toast("IFC出力に失敗："+(e&&e.message||"不明"),"err");}
@@ -3966,6 +3937,7 @@ Steps: 1) Create each block as a box/extrusion 2) Set height = floors x floor-he
  };
 }
 function exportOBJ(){
+ if(needsScale()||window.FLOW?.busy){toast("図面の読み込みと寸法合わせを完了してください","err");return;}
  if(typeof THREE.OBJExporter==="undefined"){
   alert("OBJExporterが読み込まれていません。\nindex.htmlの<head>に\nhttps://unpkg.com/three@0.128.0/examples/js/exporters/OBJExporter.js\nを追加してください。");
   return;
@@ -4067,16 +4039,19 @@ function savePNG(){
  a.download=`${U.p.name||"BimGen"}_${({build:"仮設計画",demo:"既存解体",retain:"山留め掘削",pile:"杭工事",steel:"鉄骨建て方"})[U.tw.mode]||(U.line?"線画下絵":"パース")}.png`;
  a.click();
 }
-// ───── 検討シート出力（A4横1枚のHTML：印刷→PDF可。打合せ・報告・OJT記録用）─────
+// ───── 検討シート出力（A4横の概要と明細：印刷→PDF可。打合せ・報告・OJT記録用）─────
 function _shot(viewKey){
  // 指定視点で1枚撮影して dataURL を返す（UIは呼び出し側で隠す）
  const save={theta:ctrl.theta,phi:ctrl.phi,r:ctrl.r,cx:ctrl.cx,cz:ctrl.cz,ty:ctrl.ty,auto:U.auto};
+ try{
  view(viewKey,{instant:true});
+ if(viewKey==="top"){ctrl.theta=Math.PI/2;ctrl.phi=.001;ctrl.ty=0;}
  camera.position.set(ctrl.cx+ctrl.r*Math.sin(ctrl.phi)*Math.cos(ctrl.theta),ctrl.ty+ctrl.r*Math.cos(ctrl.phi),ctrl.cz+ctrl.r*Math.sin(ctrl.phi)*Math.sin(ctrl.theta));
  camera.lookAt(ctrl.cx,ctrl.ty,ctrl.cz); renderer.render(scene,camera);
- const url=renderer.domElement.toDataURL("image/jpeg",0.86);
+ return renderer.domElement.toDataURL("image/jpeg",0.86);
+ }finally{
  Object.assign(ctrl,{theta:save.theta,phi:save.phi,r:save.r,cx:save.cx,cz:save.cz,ty:save.ty}); U.auto=save.auto;
- return url;
+ }
 }
 const _esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function exportSheet(){
@@ -4086,13 +4061,19 @@ function exportSheet(){
  if(pop){try{pop.document.write("<title>検討シートを作成中…</title><p style='font-family:sans-serif;padding:24px;color:#555'>検討シートを作成しています…</p>");}catch(e){}}
  toast("検討シートを作成中…");
  // 3D撮影（グリッド・ガイド非表示）
- const prevGrid=U.grid.show; U._exporting=true; if(U.grid.show)U.grid.show=false; rebuild();
- const imgBird=_shot("bird"), imgTop=_shot("top");
- U._exporting=false; U.grid.show=prevGrid; rebuild(); renderBar();
+ const prevGrid=U.grid.show;
+ let imgBird,imgTop;
+ try{
+  U._exporting=true;U.grid.show=false;rebuild();
+  imgBird=_shot("bird");imgTop=_shot("top");
+ }catch(e){
+  if(pop)pop.close();
+  toast("画像を作成できません。図面や地図の読み込み状態を確認してください","err");return;
+ }finally{U._exporting=false;U.grid.show=prevGrid;rebuild();renderBar();}
  // データ収集
- const checks=collectChecks(); const si=slopeInfo(); let rc=null; try{rc=roadworkCalc();}catch(e){}
- const site=posv(U.p.siteArea,0)||siteArea(); const st=U._stats||{floorArea:0};
- const tFloor=posv(U.p.tArea,0)||st.floorArea;
+ const checks=collectChecks(); const si=slopeInfo(); let rc=null; try{if(U.road.show!==false)rc=roadworkCalc();}catch(e){}
+ const site=projectMetrics().site;
+ const tFloor=projectMetrics().floor;
  const bcArea=buildingArea();
  const far=site>0?tFloor/site*100:0, bcr=site>0?bcArea/site*100:0;
  const d=new Date(); const ymd=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
@@ -4102,6 +4083,20 @@ function exportSheet(){
  const cobjRows=visibleCobj.map(c=>{const t=COBJ_TYPES[c.type];const sz=cobjSize(c.type,c.size)||{};return `<tr><td>${_esc(t?t.label:c.type)}</td><td>${_esc(sz.label||c.size||"")}</td><td class="n">${numv(c.x,0).toFixed(1)}, ${numv(c.z,0).toFixed(1)}</td><td>${c._warn?'<span class="ng">歩行帯と干渉</span>':"—"}</td></tr>`;}).join("");
  const annotRows=(U.annot||[]).map(a=>`<tr><td>${a.type==="zone"?"範囲":"文字"}</td><td>${_esc((ANNOT_COLORS.find(c=>c.key===a.color)||{}).label||a.color)}</td><td>${_esc(a.type==="text"?a.text:`${posv(a.w,6)}m × ${posv(a.d,6)}m`)}</td><td class="n">${numv(a.x,0).toFixed(1)}, ${numv(a.z,0).toFixed(1)}</td></tr>`).join("");
  const subRows=(U.subsurface||[]).map(s=>`<tr><td>${_esc((SUBSURFACE_TYPES[s.kind]||{}).label||s.kind)}</td><td class="n">${posv(s.w,3)}m × ${posv(s.d,14)}m</td><td class="n">${numv(s.x,0).toFixed(1)}, ${numv(s.z,0).toFixed(1)}</td></tr>`).join("");
+ const quantities=projectMetrics();
+ const warnings=checks.filter(c=>c.lv==="ng"||c.lv==="warn").sort((a,b)=>Number(b.lv==="ng")-Number(a.lv==="ng"));
+ const phaseLabel=({demo:"解体",retain:"山留め・掘削",pile:"杭",steel:"鉄骨",build:"躯体",plan:"完成"})[U.tw.mode]||"計画";
+ const summary=`<div class="brief">
+  <div class="brief-data"><div><small>用途・構造・規模</small><strong>${_esc(U.p.use)} ／ ${_esc(U.p.struct)}造・${numv(U.p.floors,0)}階</strong></div>
+   ${quantities.metrics.map(m=>`<div><small>${m.label} ・ ${m.input?"入力値":m.model?"図形":"未設定"}</small><strong>${areaValue(m.value)}</strong></div>`).join("")}
+   <div><small>建蔽率 ／ 容積率（概算）</small><strong>${ratioValue(quantities.bcr)} ／ ${ratioValue(quantities.far)}</strong></div>
+  </div>
+  <h2>優先して確認する項目　${warnings.length}件${warnings.length>4?"　（先頭4件を表示）":""}　／　検討工程　${phaseLabel}</h2>
+  ${warnings.length?`<table class="brief-issues"><colgroup><col style="width:10%"><col style="width:24%"><col style="width:24%"><col></colgroup>
+  ${warnings.slice(0,4).map(c=>`<tr><td class="${c.lv}">${lvLabel[c.lv]}</td><td>${_esc(c.label)}</td><td>${_esc(c.val)}</td><td>${_esc(c.note||"")}</td></tr>`).join("")}</table>`:"<p>今回の自動判定に要検討・注意の項目はありません。未評価の条件は別途確認してください。</p>"}
+  <div class="brief-note">${U.under.sourceName?`図面　${_esc(U.under.sourceName)}　／　元ページ ${numv(U.under.sourcePage,1)}　／　${!U.under.tex?"元図未添付":U.under.referenceM?"基準寸法 "+numv(U.under.referenceM,0)+" m":"位置合わせ済み"}`:"元図情報なし"}　・　${U.roads.length}本道路作図済み</div>
+  <div class="brief-note">初期検討用。図形の建築面積は１階の平面、延床は各階の平面の合計です。法規上の算入範囲、施工条件、許認可は別途確認してください。</div>
+ </div>`;
  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>検討シート ${_esc(U.p.name)}</title>
 <style>
 @page{size:A4 landscape;margin:12mm}
@@ -4130,23 +4125,55 @@ td.n{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
 .sign div{flex:1;border:1px solid #DDE2EA;border-radius:4px;padding:4px 6px;height:28px;color:#6A7385}
 .bar{position:fixed;top:8px;right:8px;background:#16243D;color:#fff;border:none;padding:8px 14px;border-radius:99px;font-size:12px;cursor:pointer}
 @media print{.bar{display:none}body{padding:0}}
+*{box-sizing:border-box}
+body{max-width:1180px;margin:auto}
+.hd{gap:12px;align-items:center}
+.hd>div{min-width:0;max-width:65%}
+.hd h1,.hd .meta,.brief-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .meta{max-width:42%}
+.imgs img{height:235px;object-fit:contain;background:#f2f5fa}
+.brief-data{display:grid;grid-template-columns:1.45fr repeat(3,1fr) 1.3fr;gap:1px;border-radius:7px;overflow:hidden;background:#d8e1ef;border:1px solid #d8e1ef}
+.brief-data>div{background:#f2f6fb;padding:9px 12px;min-width:0}
+.brief-data small{font-size:10px;color:#425776}
+.brief-data strong{display:block;font-size:14px;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.brief-issues{table-layout:fixed;margin-bottom:8px}
+.brief-issues td{overflow-wrap:anywhere;padding:4px 7px}
+.brief-note{color:#485c78;font-size:10px;line-height:1.6}
+.details{margin-top:18px;padding-top:10px;border-top:2px solid #13213a}
+.actions{display:flex;gap:6px;justify-content:flex-end;margin-bottom:10px}
+.actions .bar{position:static;border-radius:7px;font-size:12px}
+.actions .bar+button{background:white;color:#1f3555;border:1px solid #9faec2}
+tr{break-inside:avoid}h2{break-after:avoid}
+td{overflow-wrap:anywhere}
+@media screen and (max-width:760px){.imgs,.grid{grid-template-columns:1fr}.brief-data{grid-template-columns:1fr 1fr}.brief-note,.hd h1,.hd .meta{white-space:normal}.details{overflow:auto}.imgs img{height:auto}}
+@media print{
+ body{max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .actions{display:none}.details{break-before:page;margin:0}.brief-only .details{display:none}
+ .imgs img{height:65mm;max-height:none}
+ .grid{display:block}.grid>div{display:block}
+ .details table{font-size:10px}.details td.n{white-space:normal}
+ .hd{padding:3mm;margin-bottom:2mm}.imgs{margin-bottom:2mm}
+}
 </style></head><body>
-<button class="bar" onclick="window.print()">🖨 印刷 / PDF保存</button>
+<div class="actions"><button class="bar" onclick="document.body.classList.add('brief-only');window.print()">概要のみ印刷・PDF保存</button>
+<button class="bar" onclick="document.body.classList.remove('brief-only');window.print()">詳細を含めて印刷・PDF保存</button></div>
 <div class="hd"><div><div style="font-size:8px;color:#7FA4DD;letter-spacing:.16em;font-weight:700">BimGen / PROJECT REVIEW SHEET</div><h1>${_esc(U.p.name||"（案件名未入力）")}</h1></div>
 <div class="meta">作成日 ${ymd}　／　作成者 ＿＿＿＿＿＿<br>${_esc(U.p.addr||"")}</div></div>
 <div class="imgs"><div><img src="${imgBird}"><small>鳥瞰（仮設計画イメージ）</small></div><div><img src="${imgTop}"><small>配置（真上）</small></div></div>
+${summary}
+<section class="details"><h2>${_esc(U.p.name||"案件名未入力")}　／　検討明細　・　${phaseLabel}　・　${ymd}</h2>
 <div class="grid"><div>
 <h2>検討判定</h2>
 <div class="sum"><div class="a"><b>${checks.filter(c=>c.lv==="ok").length}</b>OK</div><div class="b"><b>${checks.filter(c=>c.lv==="warn").length}</b>注意</div><div class="c"><b>${checks.filter(c=>c.lv==="ng").length}</b>要検討</div></div>
 <table><tr><th>区分</th><th>項目</th><th>値</th><th>判定</th><th>所見</th></tr>
 ${checks.map(c=>`<tr><td>${_esc(c.cat)}</td><td>${_esc(c.label)}</td><td class="n">${_esc(c.val)}</td><td class="${c.lv}">${lvLabel[c.lv]}</td><td>${_esc(c.note)}</td></tr>`).join("")}</table>
-${(U.roads||[]).length?`<h2>なぞった道路（地図・図面から）</h2><table><tr><th>道路</th><th>幅員</th><th>歩道 左/右</th><th>延長</th><th>車両</th><th>残り幅</th><th>判定</th></tr>${(U.roads||[]).map((r,i)=>{let len=0;for(let k=0;k<(r.pts||[]).length-1;k++)len+=Math.hypot(r.pts[k+1].x-r.pts[k].x,r.pts[k+1].z-r.pts[k].z);const c=(U._roadClear||[]).find(x=>x.ri===i)||{n:0,remain:numv(r.w,6),lv:"na"};
-  return `<tr><td>道路 ${i+1}</td><td class="n">${numv(r.w,6)} m</td><td class="n">${numv(r.walkL,0)} / ${numv(r.walkR,0)} m</td><td class="n">${len.toFixed(0)} m</td><td class="n">${c.n} 台</td><td class="n">${c.n?c.remain+" m":"—"}</td><td class="${c.lv}">${c.n?lvLabel[c.lv]:"—"}</td></tr>`;}).join("")}</table>`:""}
+${(U.roads||[]).length?`<h2>なぞった道路（地図・図面から）</h2><table><tr><th>道路</th><th>幅員</th><th>歩道 左/右</th><th>延長</th><th>車両</th><th>残り幅</th><th>判定</th></tr>${(U.roads||[]).map((r,i)=>{let len=0;for(let k=0;k<(r.pts||[]).length-1;k++)len+=Math.hypot(r.pts[k+1].x-r.pts[k].x,r.pts[k+1].z-r.pts[k].z);const c=(U._roadClear||[]).find(x=>x.ri===i)||{n:0,remain:BimProject.roadWidth(r.w),lv:"na"};
+  return `<tr><td>道路 ${i+1}</td><td class="n">${BimProject.roadWidth(r.w)} m</td><td class="n">${numv(r.walkL,0)} / ${numv(r.walkR,0)} m</td><td class="n">${len.toFixed(0)} m</td><td class="n">${c.n} 台</td><td class="n">${c.n?c.remain+" m":"—"}</td><td class="${c.lv}">${c.n?lvLabel[c.lv]:"—"}</td></tr>`;}).join("")}</table>`:""}
 ${rc?`<h2>道路使用検討（生コン車＋ポンプ車）</h2><table class="kv">
 <tr><td>車種</td><td>ミキサー ${_esc(rc.mix.label||U.roadwork.mixerSize)} ／ ポンプ ${_esc(rc.pmp.label||U.roadwork.pumpSize)}</td></tr>
-<tr><td>縦列必要長 / 敷地間口</td><td class="n">${rc.lineLen} m / ${rc.front} m → <span class="${rc.fitFront?"ok":"ng"}">${rc.fitFront?"収まる":"収まらない"}</span></td></tr>
+<tr><td>縦列必要長 / 敷地間口</td><td class="n">${rc.lineLen} m / ${rc.front==null?"—":rc.front+" m"} → <span class="${rc.fitFront==null?"warn":rc.fitFront?"ok":"ng"}">${rc.fitFront==null?"有効間口を入力":rc.fitFront?"収まる":"収まらない"}</span></td></tr>
 <tr><td>道路幅員 / 歩道乗り上げ</td><td class="n">${rc.roadW} m / ${rc.mount} m</td></tr>
-<tr><td>残車道幅</td><td class="n">${rc.remain} m → <span class="${rc.emgOK?"ok":(rc.passOK?"warn":"ng")}">${rc.emgOK?"緊急車両4m確保":(rc.passOK?"すれ違い可・緊急車両4m未満":"3m未満・片側交互通行")}</span></td></tr>
+<tr><td>残車道幅</td><td class="n">${rc.remain} m → <span class="${rc.emgOK?"ok":(rc.passOK?"warn":"ng")}">${rc.emgOK?"残り幅4m以上":(rc.passOK?"残り幅3m以上4m未満":"3m未満・片側交互通行")}</span></td></tr>
 ${(U.roadwork.permitPolice||U.roadwork.permitRoad||U.roadwork.permitOffice)?`<tr><td>許可条件メモ</td><td>${_esc([U.roadwork.permitPolice&&"警察："+U.roadwork.permitPolice,U.roadwork.permitRoad&&"道路管理者："+U.roadwork.permitRoad,U.roadwork.permitOffice&&"建設事務所："+U.roadwork.permitOffice].filter(Boolean).join(" ／ "))}</td></tr>`:""}
 </table>`:""}
 <h2>この工程で表示中の施工オブジェクト（${visibleCobj.length}）</h2>
@@ -4156,15 +4183,15 @@ ${cobjRows?`<table><tr><th>種別</th><th>サイズ</th><th>位置 X,Z (m)</th><
 <tr><td>用途・構造</td><td>${_esc(U.p.use)}・${_esc(U.p.struct)}造</td></tr>
 <tr><td>規模</td><td>地上${Math.round(posv(U.p.floors,0))}階　最高高さ ${posv(U.p.height,0)} m${posv(U.p.units,0)?`　${Math.round(posv(U.p.units,0))}戸`:""}</td></tr>
 <tr><td>敷地面積</td><td class="n">${site.toFixed(1)} m²${posv(U.p.siteArea,0)?"":"（形状から算出）"}</td></tr>
-<tr><td>建築面積（${posv(U.p.bldgArea,0)?"入力値":"1F合計・重複未調整"}） / 建蔽率</td><td class="n">${bcArea.toFixed(1)} m² / <span class="${posv(U.p.bcrLimit,0)?(bcr>posv(U.p.bcrLimit,0)?"ng":"ok"):(bcr>80?"ng":bcr>60?"warn":"ok")}">${bcr.toFixed(0)}%</span>${posv(U.p.bcrLimit,0)?`（限度 ${posv(U.p.bcrLimit,0)}%${U.p.bcrNote?"・"+_esc(U.p.bcrNote):""}）`:""}</td></tr>
-<tr><td>延床面積 / 容積率</td><td class="n">${tFloor.toFixed(1)} m² / <span class="${posv(U.p.farLimit,0)?(far>posv(U.p.farLimit,0)?"ng":"ok"):(far>500?"ng":far>300?"warn":"ok")}">${far.toFixed(0)}%</span>${posv(U.p.farLimit,0)?`（限度 ${posv(U.p.farLimit,0)}%）`:""}${posv(U.p.tArea,0)?"":"（形状概算）"}</td></tr>
-<tr><td>建物構成</td><td>${_esc(U.blocks.map(b=>`${b.label} ${b.f1}-${b.f2}F（${posv(b.w,0)}×${posv(b.d,0)}m）`).join("、"))}</td></tr>
+<tr><td>建築面積（${posv(U.p.bldgArea,0)?"入力値":"1階・重複除外"}） / 建蔽率</td><td class="n">${areaValue(bcArea)} / <span class="${posv(U.p.bcrLimit,0)?(bcr>posv(U.p.bcrLimit,0)?"ng":"ok"):(bcr>80?"ng":bcr>60?"warn":"ok")}">${ratioValue(projectMetrics().bcr)}</span>${posv(U.p.bcrLimit,0)?`（限度 ${posv(U.p.bcrLimit,0)}%${U.p.bcrNote?"・"+_esc(U.p.bcrNote):""}）`:""}</td></tr>
+<tr><td>延床面積 / 容積率</td><td class="n">${areaValue(tFloor)} / <span class="${posv(U.p.farLimit,0)?(far>posv(U.p.farLimit,0)?"ng":"ok"):(far>500?"ng":far>300?"warn":"ok")}">${ratioValue(projectMetrics().far)}</span>${posv(U.p.farLimit,0)?`（限度 ${posv(U.p.farLimit,0)}%）`:""}${posv(U.p.tArea,0)?"":"（形状概算）"}</td></tr>
+<tr><td>建物構成</td><td>${_esc(U.blocks.map(b=>`${b.label} ${b.f1}-${b.f2}F（${b.shape==="poly"?footprintArea(b).toFixed(1)+"㎡":posv(b.w,0)+"×"+posv(b.d,0)+"m"}）`).join("、"))}</td></tr>
 </table>
 <h2>敷地・地形・道路</h2><table class="kv">
-<tr><td>敷地寸法</td><td class="n">間口 ${posv(U.site.w,0)} m × 奥行 ${posv(U.site.d,0)} m</td></tr>
+<tr><td>敷地寸法</td><td class="n">${U.site.active===false?"未設定":U.site.poly?.length>=3?"多角形・"+U.site.poly.length+"頂点":`間口 ${posv(U.site.w,0)} m × 奥行 ${posv(U.site.d,0)} m`}</td></tr>
 <tr><td>設計GL</td><td class="n">${numv(U.site.gl,0).toFixed(2)} m</td></tr>
 <tr><td>敷地高低差 / 勾配</td><td class="n">${si.diff.toFixed(2)} m / 前後 ${si.gradeZ.toFixed(1)}%・左右 ${si.gradeX.toFixed(1)}%${si.diff>=0.05?`（${_esc(si.dirZ)}）`:"（平坦）"}</td></tr>
-<tr><td>前面道路</td><td class="n">幅員 ${posv(U.road.w,0)} m${U.road.side!=="none"?`　側道あり（${U.road.side==="left"?"左":"右"}）`:""}${Math.abs(numv(U.road.slope,0))>=0.05?`　道路傾斜 ${numv(U.road.slope,0)} m`:""}</td></tr>
+<tr><td>前面道路</td><td class="n">${U.road.show===false?"非表示":"幅員 "+posv(U.road.w,0)+" m"}${U.road.side!=="none"?`　側道あり（${U.road.side==="left"?"左":"右"}）`:""}${Math.abs(numv(U.road.slope,0))>=0.05?`　道路傾斜 ${numv(U.road.slope,0)} m`:""}</td></tr>
 ${U.geo&&U.geo.elev!=null?`<tr><td>標高（国土地理院）</td><td class="n">${_esc(U.geo.elev)} m　${_esc(U.geo.name||"")}</td></tr>`:""}
 </table>
 <h2>仮設計画</h2><table class="kv">
@@ -4180,6 +4207,7 @@ ${subRows?`<h2>地下支障物（参考）</h2><table><tr><th>種別</th><th>幅
 </div></div>
 ${U.under.sourceName?`<div class="note">図面　${_esc(U.under.sourceName)}　／　元ページ ${numv(U.under.sourcePage,1)}　／　${U.under.tex?(U.under.referenceM?"基準寸法 "+numv(U.under.referenceM,0)+" m":"位置合わせ済み"):"元図未添付・照合要"}</div>`:""}
 <div class="note">※本シートはBimGenによる初期検討の目安であり、正式な設計・施工計画・法規適合・許認可の可否を保証するものではありません。判定は一般的な基準による概算です。地図を含む場合の出典：国土地理院。</div>
+</section>
 </body></html>`;
  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
  const url=URL.createObjectURL(blob);
@@ -4382,7 +4410,7 @@ function deepMerge(t,s){for(const k in s){if(s[k]&&typeof s[k]==="object"&&!Arra
 window.newBlank=()=>{
  resetToDefault();
  beginDraft();
- U.p.name="新規案件（図面から）"; U.blocks=[]; U.site.active=false;U.site.poly=null; U.road.show=false; U.road.walkShow=false; U.tw.person=false; U.tw.fence=false; U.tw.crane=false; U.tw.scaffold=false; U.tw.ev=false; U.tw.mixer=false; U.tw.poles=false; U.nbs=[];
+ U.p.tArea="";U.p.name="新規案件（図面から）"; U.blocks=[]; U.site.active=false;U.site.poly=null; U.road.show=false; U.road.walkShow=false; U.tw.person=false; U.tw.fence=false; U.tw.crane=false; U.tw.scaffold=false; U.tw.ev=false; U.tw.mixer=false; U.tw.poles=false; U.nbs=[];
  U.tab="諸元"; U.tabGroup="1";
  closeStart(); rebuild();renderPanel();renderBar();view("bird");
  toast("新規案件を開始しました。まず案件情報と住所を入力してください。住所から地図をそのまま取得できます。","ok");
@@ -4408,6 +4436,7 @@ window.openFromCompas=(d)=>{
  if(!d||typeof d!=="object"||!d.p)return false;
  resetToDefault();
  beginDraft();
+ U.p.tArea="";
  const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
  deepMerge(U,{p});
  const pts=(a)=>Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.z)).slice(0,200).map(q=>({x:+(+q.x).toFixed(2),z:+(+q.z).toFixed(2)})):[];
@@ -4731,7 +4760,7 @@ window.openStart=()=>{
     <div class="v4-subactions">
      <button onclick="openDemoCase()">DEMO CASE<small>傾斜地・仮囲い・クレーン入り</small></button>
      <button onclick="openBimSample()">BIM FULL SAMPLE<small>BIM出力・検討シート検証用</small></button>
-     <button onclick="document.getElementById('json-file').click();closeStart()">OPEN FILE<small>.json / .bsjson</small></button>
+     <button onclick="document.getElementById('json-file').click()">OPEN FILE<small>.json / .bsjson</small></button>
      <button onclick="startTour()">QUICK GUIDE<small>ガイド付きで操作を見る</small></button>
     </div>
    </div>
@@ -4831,10 +4860,11 @@ ensureSettingsLauncher();
 
 // ───── キャンバス上の描く道具（どのタブにいても使える） ─────
 function startDraw(target){
+ delete U.polyInput.replaceIndex;
  // target: site / block / road / fence
  if(U.polyInput.on&&U.polyInput.target===target){U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;rebuild();renderPanel();renderBar();return;}
  U.polyInput.on=true;U.polyInput.pts=[];U.polyInput.target=(target==="block"?null:target);
- if(target==="site"){U.site.active=true;U.tabGroup="2";U.tab="敷地・地形";}
+ if(target==="site"){U.tabGroup="2";U.tab="敷地・地形";}
  if(target==="block"){U.tabGroup="2";U.tab="形状";}
  if(target==="road"){U.tabGroup="2";U.tab="敷地・地形";}
  if(target==="fence"){U.tabGroup="3";U.tab="仮設";U.tw.fence=true;}
@@ -5134,7 +5164,7 @@ function renderSelCard(force){
   title="道路 "+(i+1)+"（なぞった道路）";
   const rc=(U._roadClear||[]).find(x=>x.ri===i);
   body=(rc&&rc.n?`<div style="font-size:12px;font-weight:700;color:${rc.lv==="ok"?"#2E7D5B":rc.lv==="warn"?"#C77F1A":"#B0433A"};margin-bottom:4px">残り幅 ${rc.remain}m（車両${rc.n}台）</div>`:"")
-   +`${rowSL("幅員 m",r.w,`(v)=>{U.roads[${i}].w=v;rebuildThrottled();}`,3,20,0.5)}${rowSL("回転 °（1度刻み・Ctrl+ドラッグも可）",numv(r.ry,0),`(v)=>{snapshot('rd.ry.${i}');U.roads[${i}].ry=v;rebuildThrottled();}`,0,359,1)}<div class="grid2">${rowSL("歩道 左 m",numv(r.walkL,0),`(v)=>{U.roads[${i}].walkL=v;rebuildThrottled();}`,0,6,0.5)}${rowSL("歩道 右 m",numv(r.walkR,0),`(v)=>{U.roads[${i}].walkR=v;rebuildThrottled();}`,0,6,0.5)}</div><div style="font-size:10.5px;color:var(--mut)">青い頂点をドラッグで修正。面をドラッグで全体移動。</div>`;
+   +`${rowSL("幅員 m",r.w,`(v)=>{U.roads[${i}].w=v;rebuildThrottled();}`,3,40,0.1)}${rowSL("回転 °（1度刻み・Ctrl+ドラッグも可）",numv(r.ry,0),`(v)=>{snapshot('rd.ry.${i}');U.roads[${i}].ry=v;rebuildThrottled();}`,0,359,1)}<div class="grid2">${rowSL("歩道 左 m",numv(r.walkL,0),`(v)=>{U.roads[${i}].walkL=v;rebuildThrottled();}`,0,6,0.5)}${rowSL("歩道 右 m",numv(r.walkR,0),`(v)=>{U.roads[${i}].walkR=v;rebuildThrottled();}`,0,6,0.5)}</div><div style="font-size:10.5px;color:var(--mut)">青い頂点をドラッグで修正。面をドラッグで全体移動。</div>`;
   del=`snapshot();U.roads.splice(${i},1);U.sel=null;rebuild();renderPanel()`;}
  else if(k.startsWith("blk:")||k.startsWith("bpt:")){const i=+(k.startsWith("blk:")?k.slice(4):k.slice(4).split(":")[0]),b=U.blocks[i];if(!b){el.style.display="none";return;}
   const isPoly=(b.shape==="poly"&&Array.isArray(b.poly));
@@ -5550,7 +5580,7 @@ function renderBar(){
   <button class="btn" onclick="saveProjectJSON()" title="案件を保存（暗号化可）">保存</button>
   <button class="btn" onclick="document.getElementById('json-file').click()" title="保存した案件を開く">読込</button>
   <input type="file" id="json-file" accept=".json,.bsjson" style="display:none" onchange="loadProjectJSON(this.files[0]); this.value=''">
-  <button class="btn primary" onclick="exportSheet()" title="判定・諸元・画像・注記をA4横1枚にまとめて出力（印刷→PDF可）">検討シート</button>
+  <button class="btn primary" onclick="exportSheet()" title="判定・諸元・画像・注記をA4横の資料にまとめて出力（印刷→PDF可）">検討シート</button>
   ${mn("出力",[
     {label:"PNG画像を保存",fn:"savePNG()"},
     {label:"IFC出力（GLOOBE等のBIMへ）",fn:"exportIFC()"},
