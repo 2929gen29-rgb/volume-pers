@@ -31,12 +31,12 @@ const stop=`onclick="event.stopPropagation()"`;
 // 再描画つき setter
 window.pgS=(path,v,refresh)=>{S(path,v);if(refresh)renderFlow(true);};
 window.pgNum=(path,v,refresh)=>{const n=parseFloat(v);S(path,isFinite(n)?n:"",true);if(refresh)renderFlow(true);};
-window.pgCase=(k,v)=>{U.p[k]=v;if(typeof renderTitle==="function")renderTitle();rebuildThrottled();pgAutoRefresh();};
+window.pgCase=(k,v)=>{snapshot("p."+k);U.p[k]=v;if(typeof renderTitle==="function")renderTitle();rebuildThrottled();pgAutoRefresh();};
 window.pgAutoRefresh=()=>{const el=document.getElementById("pg-auto");if(el)el.innerHTML=autoChips();};
 
 /* ───────── 1 案件：面積・法規 ───────── */
 function autoChips(){
- const siteA=posv(U.p.siteArea,0)||siteArea(),tA=posv(U.p.tArea,0),bA=posv(U.p.bldgArea,0),prA=posv(U.p.privArea,0),un=Math.round(posv(U.p.units,0));
+ const siteA=posv(U.p.siteArea,0)||siteArea(),tA=projectMetrics().floor,bA=buildingArea(),prA=posv(U.p.privArea,0),un=Math.round(posv(U.p.units,0));
  const far=siteA>0&&tA>0?tA/siteA*100:null,bcr=siteA>0&&bA>0?bA/siteA*100:null,eff=tA>0&&prA>0?prA/tA*100:null,per=un>0&&prA>0?prA/un:null;
  const bl=posv(U.p.bcrLimit,0),fl=posv(U.p.farLimit,0);
  const chip=(l,v,u,bad)=>`<div class="pg-chip${bad?" ng":""}"><small>${l}</small><b class="mono">${v==null?"—":v.toFixed(u==="%"&&v<100?1:0)}<em>${v==null?"":u}</em></b></div>`;
@@ -44,7 +44,7 @@ function autoChips(){
 }
 function pageCaseArea(){
  const siteAuto=siteArea();
- return {t:"面積・法規",l:"実測値・設計値があれば入れてください。空欄の敷地面積は、なぞった敷地の形から自動計算します。",html:
+ return {t:"面積・法規",l:"実測値・設計値があれば入れてください。空欄は図形から計算します。建築面積は１階の形状を使用し、同じ階の重複を除きます。",html:
   `<div class="pg-chips" id="pg-auto">${autoChips()}</div>`+
   sec("ca-area","面積",
    g2(num("敷地面積",U.p.siteArea,"v=>pgCase('siteArea',v)",siteAuto>0?`自動 ${siteAuto.toFixed(1)}`:"","㎡"),num("建築面積",U.p.bldgArea,"v=>pgCase('bldgArea',v)","空欄＝1階相当","㎡"))+
@@ -172,7 +172,7 @@ function pageRoad(){
  const r=U.road||{},rs=U.roads||[];
  const traced=rs.map((x,i)=>{let len=0;for(let k=0;k<(x.pts||[]).length-1;k++)len+=Math.hypot(x.pts[k+1].x-x.pts[k].x,x.pts[k+1].z-x.pts[k].z);
   const on=U.sel==="rd:"+i||String(U.sel||"").startsWith("rpt:"+i+":");
-  return card(`道路 ${i+1}<small>${len.toFixed(0)} m・${(x.pts||[]).length}点</small>`,`<div ${stop}>${sl("幅員",nv(x.w,6),3,20,.5," m",`v=>{U.roads[${i}].w=v;rebuildThrottled();}`)}${g2(sl("歩道 左",nv(x.walkL,0),0,6,.5," m",`v=>{U.roads[${i}].walkL=v;rebuildThrottled();}`),sl("歩道 右",nv(x.walkR,0),0,6,.5," m",`v=>{U.roads[${i}].walkR=v;rebuildThrottled();}`))}</div>`,
+  return card(`道路 ${i+1}<small>${len.toFixed(0)} m・${(x.pts||[]).length}点</small>`,`<div ${stop}>${sl("幅員",nv(x.w,6),3,40,.1," m",`v=>{U.roads[${i}].w=v;rebuildThrottled();}`)}${g2(sl("歩道 左",nv(x.walkL,0),0,6,.5," m",`v=>{U.roads[${i}].walkL=v;rebuildThrottled();}`),sl("歩道 右",nv(x.walkR,0),0,6,.5," m",`v=>{U.roads[${i}].walkR=v;rebuildThrottled();}`))}</div>`,
    {on,click:`U.sel='rd:${i}';rebuild();${RF}`,del:`snapshot();U.roads.splice(${i},1);U.sel=null;rebuild();${RF}`});}).join("");
  const grade=(()=>{const s2=nv(r.slope,0);if(Math.abs(s2)<.05)return "";const g=Math.abs(s2)/(posv(U.site.w,25)+10)*100;return note(`道路勾配 約${g.toFixed(1)}%（${s2>0?"右":"左"}が高い）${g>8?"：生コン車・重機の据付に注意（目安）":""}`,g>8?"warn":"");})();
  return {t:"道路",l:"なぞった道路と、敷地の前に自動で置く前面道路の設定です。道路使用の判定は「前面道路の幅員」で計算します。",html:
@@ -180,7 +180,7 @@ function pageRoad(){
   sec("rd-auto","自動の前面道路",
    ck("前面道路を表示",r.show!==false,"v=>pgS('road.show',v,true)","地図や図面に道路が写っているときはオフにすると重なりません")+
    (r.show!==false?ck("歩道も表示",!!r.walkShow,"v=>pgS('road.walkShow',v)"):"")+
-   sl("前面道路の幅員",nv(r.w,8),4,20,.5," m","v=>{S('road.w',v);U.roadcond&&(U.roadcond.lane=v);}")+
+   sl("前面道路の幅員",nv(r.w,8),3,40,.1," m","v=>{S('road.w',v);U.roadcond&&(U.roadcond.lane=v);}")+
    sl("道路の傾斜（左→右の高低差）",nv(r.slope,0),-3,3,.1," m","v=>S('road.slope',v)")+grade+
    seg("側道",[["none","なし"],["left","左側"],["right","右側"]],r.side||"none","v=>pgS('road.side',v,true)")
   ,true)+
@@ -288,11 +288,13 @@ function pageRoadUse(){
  const mt=COBJ_TYPES.mixer,pt=COBJ_TYPES.pump,rw=U.roadwork||{};
  const row=(l,v,good)=>`<div class="pg-row"><span>${l}</span><b class="mono">${v}${good==null?"":good?' <i class="ok">○</i>':' <i class="ng">×</i>'}</b></div>`;
  return {t:"道路使用（前面道路での施工）",l:"生コン車とポンプ車を前面道路に並べたときの収まりを概算します。実際の可否は道路管理者・所轄警察の判断によります。",html:
+  (U.road.show===false?note("前面道路が非表示です。以下は仮定した条件での試算です。なぞった道路の判定は「判定・出力」で確認できます。","warn"):"")+
+  sec("ru-conditions","試算条件",g2(num("有効間口",rw.frontage,"v=>pgNum('roadwork.frontage',v)",r.front==null?"要入力":String(r.front),"m"),num("道路幅員",U.road.w,"v=>pgNum('road.w',v)","","m"))+btn("条件を反映して再計算","renderFlow(true)"),true)+
   sec("ru-car","車両",g2(sel("生コン車",mt.sizes.map(s=>[s.key,`${s.label}（${s.w}×${s.d}m）`]),rw.mixerSize,"v=>{S('roadwork.mixerSize',v,false);"+RF+";}"),sel("ポンプ車",pt.sizes.map(s=>[s.key,`${s.label}（${s.w}×${s.d}m）`]),rw.pumpSize,"v=>{S('roadwork.pumpSize',v,false);"+RF+";}")),true)+
   sec("ru-line","縦列（前後に2台）",row("必要な縦列の長さ",(r.lineLen!=null?r.lineLen:"—")+" m")+row(`敷地の間口 ${r.front!=null?r.front:"—"}m に`,r.fitFront==null?"—":(r.fitFront?"収まる":"はみ出す"),r.fitFront),true)+
   sec("ru-remain","歩道に乗り上げたときの残り車道",
    sl("歩道へ乗り上げる幅",nv(rw.mountUp,0),0,3,.5," m","v=>{S('roadwork.mountUp',v,false);clearTimeout(window._pgRu);window._pgRu=setTimeout(()=>renderFlow(true),250);}")+
-   row(`幅員 ${r.roadW!=null?r.roadW:"—"}m のうち車両が使う幅`,(r.occupy!=null?r.occupy:"—")+" m")+row("残る車道の幅",(r.remain!=null?r.remain:"—")+" m")+row("緊急車両（4m）",r.emgOK?"通れる":"不足",r.emgOK)+row("一般車のすれ違い（3m）",r.passOK?"できる":"難しい",r.passOK)+
+   row(`幅員 ${r.roadW!=null?r.roadW:"—"}m のうち車両が使う幅`,(r.occupy!=null?r.occupy:"—")+" m")+row("残る車道の幅",(r.remain!=null?r.remain:"—")+" m")+row("4m との比較",r.emgOK?"以上":"未満",r.emgOK)+row("3m との比較",r.passOK?"以上":"未満",r.passOK)+
    note("車間2m・横の間隔0.5mで計算した目安です。")
   ,true)+
   sec("ru-memo","道路使用の条件メモ",
