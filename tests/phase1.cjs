@@ -12,7 +12,7 @@ const line=start=>section(start,"\n");
 function harness(){
  const noop=()=>{}, mem=new Map(),downloads=[],messages=[];
  const png="data:image/png;base64,AA==";
- const ctx={
+ const ctx={BimProject:require("../project.js"),createDrafts:require("../drafts.js"),
   console,Blob,png,downloads,messages,mem,answers:[],prompt:()=>ctx.answers.shift(),
   URL:{createObjectURL:b=>b,revokeObjectURL:noop},toast:s=>messages.push(s),
   document:{addEventListener:noop,querySelector:()=>null,body:{classList:{contains:()=>false,add:noop}},
@@ -55,7 +55,7 @@ test("1F footprint, measured override and 75% check",()=>{
  const r=c.collectChecks().find(a=>a.label.startsWith("建蔽率"));
  assert.equal(r.val,"75%");assert.equal(r.lv,"ng");
  u.blocks[0].poly.reverse();assert.equal(c.buildingArea(),150);
- u.blocks.push({w:3,d:4});assert.equal(c.buildingArea(),162);
+ u.blocks.push({w:3,d:4,dx:20});assert.equal(c.buildingArea(),162);
  u.p.bldgArea="110";assert.equal(c.buildingArea(),110);
  assert.match(section("function exportSheet()","window.exportSheet="),/bcArea=buildingArea\(\)/);
 });
@@ -128,4 +128,20 @@ test("turning off drafts removes both slots and suppresses future writes",()=>{
  const c=harness();c.beginDraft();c.saveDraft();c.stopDraft();c.U.p.name="B";c.beginDraft();c.saveDraft();
  assert.ok(c.readDraft("bimgen_previous_draft"));c.setDraftEnabled(false);c.saveDraft();
  assert.equal(c.readDraft(),null);assert.equal(c.readDraft("bimgen_previous_draft"),null);
+});
+test("polygon frontage is unknown until entered, including exact fit",()=>{
+ const c=harness(),u=c.U;
+ u.site.active=true;u.site.w=25;u.site.poly=[[0,0],[10,0],[0,10]];
+ assert.equal(c.roadworkCalc().fitFront,null);
+ u.roadwork.frontage=16.99;assert.equal(c.roadworkCalc().fitFront,false);
+ u.roadwork.frontage=17;assert.equal(c.roadworkCalc().fitFront,true);
+});
+test("failed sheet capture restores grid and closes temporary tab",()=>{
+ const c=harness();let closed=false;
+ c.run(section("const _esc=(s)=>","window.exportSheet="));
+ c.open=()=>({close(){closed=true}});
+ c.U.grid.show=true;c._shot=()=>{throw Error("capture")};
+ c.exportSheet();
+ assert.equal(c.U.grid.show,true);assert.equal(c.U._exporting,false);
+ assert.equal(closed,true);assert.match(c.messages.at(-1),/画像を作成できません/);
 });
