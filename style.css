@@ -2626,3 +2626,79 @@ body.flow-touch #flowviewchip{left:auto;right:12px}
 @media (pointer:coarse) and (orientation:landscape) and (max-height:520px){body.flow-touch #flowhint{left:calc(min(44vw,360px) + 10px);transform:none;white-space:normal;max-width:calc(100vw - min(44vw,360px) - 170px)}body.flow-touch #flowviewchip{left:auto;right:12px;top:54px}}
 /* v72 判定が増えても右下のHUDが選択カードに重ならないよう高さを制限（中はスクロール） */
 #br-stack{max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain}
+
+/* v76  作業中の数値と保存状態。従来の画面には適用しない。 */
+#flowbar .bg-jump{display:none}
+#flowbar .fb-right{align-items:center;gap:6px}
+#flowbar .fb-right button{padding-inline:10px;white-space:nowrap}
+#flowbar .fb-right .bg-save{background:#f6b545;border-color:#f6b545;color:#152541;font-weight:800}
+#flowbar .fb-right .bg-save:hover{background:#ffd180}
+#flowbar .fb-right .bg-classic{font-size:11px;color:#ccd8ec}
+#bg-draft{color:#bbcde5;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bg-draft[data-status="saved"]::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 5px 1px 0;background:#62dbb3}
+#bg-draft[data-status="error"]{color:#ffd186;font-weight:bold}
+#flowbar .fs{padding-inline:5px 9px;gap:5px}
+#flowbar .fs.now{background:#2b4571}
+#flowbar .fs.now i{background:#f6b545;color:#17243a;border:0}
+#flowbar .fs.done i{background:#21534e;color:#baf9d7;border:0}
+#flowbar .fs:disabled{opacity:.58}
+#flowbar button:focus-visible,#flowpanel button:focus-visible,#bg-dock button:focus-visible{outline:3px solid #ed9d19;outline-offset:2px}
+#flowbar .fb-brand span{max-width:clamp(70px,calc(100vw - 1240px),240px)}
+#flowpanel .fp-head{gap:6px}
+#flowpanel .fp-head h1{font-size:clamp(19px,1.6vw,24px);letter-spacing:.01em}
+#flowpanel .fp-head small{letter-spacing:.1em;font-weight:800}
+#flowpanel .fp-head p{line-height:1.6}
+#flowpanel .fp-actions{flex:0 0 auto}
+#flowpanel .fp-actions button:disabled{opacity:.5;cursor:default}
+#flowpanel .bg-live,#flowpanel .bg-areas{flex:0 0 auto;min-width:0;border:1px solid #d9e2ef;background:#f6f9fe;border-radius:12px;padding:12px 14px;color:#213b61;font-variant-numeric:tabular-nums}
+#flowpanel .bg-live{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#flowpanel .bg-live div{font-size:11px;font-weight:600}
+#flowpanel .bg-live div+div{border-left:1px solid #d3dfef;padding-left:12px}
+#flowpanel .bg-live b{display:block;font-size:18px;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+#flowpanel .bg-areas header,#flowpanel .bg-areas footer{display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:6px;flex-wrap:wrap}
+#flowpanel .bg-areas header b{font-size:14px}
+#flowpanel .bg-areas table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+#flowpanel .bg-areas :is(th,td){padding:5px 2px;border-bottom:1px solid #dde6f2;text-align:right;font-weight:500;overflow-wrap:anywhere;background:transparent;color:#304865}
+#flowpanel .bg-areas th:first-child{text-align:left;white-space:nowrap}
+#flowpanel .bg-areas thead th{color:#60718b;font-size:11px}
+#flowpanel .bg-areas td:last-child{font-weight:750;color:#173e82}
+#flowpanel .bg-areas .diff td:nth-child(3){color:#984b06;background:#ffefd5}
+#flowpanel .bg-areas p{font-size:11px;color:#8e4a10;margin:8px 0 0}
+#flowpanel .bg-areas button{font:600 12px system-ui,sans-serif;color:#1a59bb;background:none;border:0;cursor:pointer;margin-top:8px;padding:4px 0}
+#bg-dock{display:flex;flex-direction:column;align-items:stretch;position:fixed;right:12px;top:126px;width:62px;box-sizing:border-box;z-index:37;gap:3px;background:#fff;color:#213752;border:1px solid #d5deeb;padding:5px;border-radius:14px;box-shadow:0 8px 25px #13213a26;max-height:calc(100dvh - 144px);overflow-y:auto;user-select:none;scrollbar-width:thin}
+#bg-dock .bg-grip{height:14px;flex:none;cursor:grab;touch-action:none;background:radial-gradient(circle,#859ab5 1.35px,transparent 1.5px) center / 6px 6px;margin:2px 7px 0}
+#bg-dock .bg-grip:active{cursor:grabbing}
+#bg-dock button{display:flex;align-items:center;justify-content:center;gap:3px;flex-direction:column;flex:none;background:none;color:inherit;border-radius:8px;border:0;padding:6px 0;cursor:pointer;min-height:36px;font:650 10.5px/1.3 system-ui,sans-serif;white-space:nowrap}
+#bg-dock .bg-fold{background:#172b4a;color:#fff;min-height:28px}
+#bg-dock button.on,#bg-dock button:hover{background:#eaf2ff;color:#144fae}
+#bg-dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:821px){
+ #flowpanel{padding:21px 22px;gap:14px;scrollbar-gutter:stable}
+ #flowhint{max-width:calc(100vw - 575px);white-space:normal;text-align:center;font-size:13px;line-height:1.5;pointer-events:none}
+}
+@media(max-width:1300px){
+ #flowbar{gap:8px;padding-inline:12px}
+ #flowbar .fs-line{width:5px}
+ #flowbar .fb-brand span,#flowbar .fb-brand i{display:none}
+}
+@media(min-width:821px) and (max-width:1100px){
+ #flowbar .fs.now span{display:inline}
+ #flowbar .fb-right .bg-classic{display:none}
+}
+@media(max-width:820px){
+ #flowbar .fb-brand,#flowbar .fb-steps,#flowbar .fb-right .bg-classic{display:none}
+ #flowbar .bg-jump{display:block;border-radius:8px;background:#273e60;color:white;border:1px solid #496082;font:600 13px system-ui,sans-serif;min-width:90px;max-width:140px;height:34px;padding:0 6px}
+ #flowbar .fb-right{margin-left:auto;gap:5px}
+ #flowbar .fb-right button{padding-inline:8px}
+ #bg-draft{font-size:10px}
+ #flowpanel .bg-areas{padding:10px}
+ #flowpanel .bg-areas table{font-size:11.5px}
+ #flowpanel .fp-head p{font-size:12px}
+ #flowpanel .fp-actions :is(button,.fp-link){min-height:42px}
+ #bg-dock{display:none}
+}
+@media(max-width:390px){
+ #flowbar{gap:4px;padding-inline:7px}
+ #flowbar .bg-jump{width:100px;min-width:80px}
+ #bg-draft{max-width:57px;white-space:normal;line-height:1.2;text-align:right}
+}
