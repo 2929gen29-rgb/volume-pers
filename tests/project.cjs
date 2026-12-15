@@ -58,3 +58,13 @@ test("failed write restores the previous backup, retry succeeds",()=>{
  assert.equal(d.read().name,"B");assert.equal(d.read(d.backup).name,"A");assert.equal(d.state().status,"error");
  full=false;d.save(()=>"C","C");assert.equal(d.read(d.backup).name,"B");assert.equal(d.state().status,"saved");
 });
+test("quantity CSV includes numeric areas, tsubo and road length; neutralizes formula-like names",()=>{
+ const csv=require("../quantities.js");
+ const state={site,p:{name:' =test,"確認"',floors:3,addr:"NOT_IN_EXPORT"},tw:{mode:"build"},blocks:[rect(0,0,15,10)],roads:[{w:7,pts:polygon([0,0],[3,0],[3,4])}]};
+ const content=csv(state,core.measure()(state),[],new Map([["生コン車",2]]),core);
+ assert.equal(content.charCodeAt(0),0xfeff);
+ assert.ok(content.includes('\' =test,""確認""'));
+ assert.ok(content.includes('"延床面積",450,"㎡"')&&content.includes('"延床面積",136.125,"坪"'));
+ assert.ok(content.includes('"中心線延長",7,"m"')&&content.includes('"外周長",60,"m"'));
+ assert.ok(content.includes('"生コン車",2,"件"')&&!content.includes("NOT_IN_EXPORT"));
+});
