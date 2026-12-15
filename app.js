@@ -263,6 +263,24 @@ function siteArea(){
  }
  return posv(U.site.w,30)*posv(U.site.d,18);
 }
+
+// 1F相当の概算。重複部分の合成や張り出しの法規判定は行わない。
+function footprintArea(b){
+ if(b.shape==="poly"&&Array.isArray(b.poly)&&b.poly.length>=3){
+  let twice=0;
+  b.poly.forEach((p,i)=>{const q=b.poly[(i+1)%b.poly.length];twice+=p.x*q.z-q.x*p.z;});
+  return Math.abs(twice)/2;
+ }
+ const area=posv(b.area,200), ratio=posv(b.ratio,1.5);
+ return posv(b.w,Math.sqrt(area*ratio))*posv(b.d,Math.sqrt(area/ratio));
+}
+function buildingArea(){
+ return posv(U.p.bldgArea,0)||U.blocks.reduce((sum,b)=>
+  Math.round(posv(b.f1,1))<=1?sum+footprintArea(b):sum,0);
+}
+// 比較と表示を分離。境界を越える切り上げを避ける。
+function clearanceDisplay(m){return Math.floor(m*100+1e-9)/100;}
+
 const USES=["共同住宅（賃貸）","共同住宅（分譲）","ホテル","事務所","店舗","倉庫・物流","病院・医療"];
 
 // 前面道路での施工計画の検討（縦列収まり・残車道幅）
@@ -285,7 +303,7 @@ function roadworkCalc(){
  const passOK = remain >= 3.0;                         // 一般車すれ違い目安3m
  return {mix,pmp,front,roadW,mount,lineLen:+lineLen.toFixed(1),fitFront,
          sideBySide:+sideBySide.toFixed(1),vehW,occupy:+occupy.toFixed(1),
-         remain:+remain.toFixed(1),emgOK,passOK};
+         remain:clearanceDisplay(remain),emgOK,passOK};
 }
 function roadworkVehDims(){
  const mt=COBJ_TYPES.mixer, pt=COBJ_TYPES.pump;
@@ -562,7 +580,7 @@ el.addEventListener("pointerdown",(e)=>{
    const px=Math.hypot(U.calib.b.x-U.calib.a.x,U.calib.b.z-U.calib.a.z);
    const ans=prompt("この2点間の実際の距離（m）を入力してください：\n（現在の画面上の距離: "+px.toFixed(2)+"m）");
    const real=parseFloat(ans);
-   if(isFinite(real)&&real>0&&px>0.01){U.under.width=+(numv(U.under.width,40)*(real/px)).toFixed(2);U.calib.on=false;U.calib.a=null;U.calib.b=null;toast("下絵スケールを補正しました。図面幅 ≒ "+U.under.width+"m","ok");}
+   if(isFinite(real)&&real>0&&px>0.01){U.under.width=+(numv(U.under.width,40)*(real/px)).toFixed(2);U.under.scaleOK=true;U.under.referenceM=real;U.calib.on=false;U.calib.a=null;U.calib.b=null;toast("下絵スケールを補正しました。図面幅 ≒ "+U.under.width+"m","ok");}
   }
   else {U.calib.a={x:+gp.x.toFixed(2),z:+gp.z.toFixed(2)};U.calib.b=null;}
   rebuild();renderPanel();return;}
@@ -833,8 +851,8 @@ function roadClearance(){
   const lo=-W/2, hi=W/2; bands.sort((a,b)=>a[0]-b[0]); const merged=[];
   for(const b of bands){const cb=[Math.max(lo,b[0]),Math.min(hi,b[1])]; if(cb[1]<=cb[0])continue; const m=merged[merged.length-1]; if(m&&cb[0]<=m[1])m[1]=Math.max(m[1],cb[1]); else merged.push(cb);}
   let remain=0, cur=lo; for(const m of merged){remain=Math.max(remain,m[0]-cur);cur=Math.max(cur,m[1]);} remain=Math.max(remain,hi-cur);
-  remain=+remain.toFixed(1);
   const lv=remain>=4?"ok":remain>=3?"warn":"ng";
+  remain=clearanceDisplay(remain);
   vehs.forEach(v=>{U.cobj[v.ci]._roadRemain={ri,remain,lv};});
   res.push({ri,W,n:vehs.length,remain,lv});
  });
@@ -1189,8 +1207,7 @@ function rebuild(){
   if(b.shape==="poly" && Array.isArray(b.poly) && b.poly.length>=3){
    const pts=rotPts(b.poly,b.ry); // [{x,z}...] m単位（ブロック原点基準・回転適用済み）
    // 多角形面積（シューレース公式・x-z平面）
-   let area2=0; for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];area2+=p.x*q.z-q.x*p.z;}
-   const area=Math.abs(area2)/2;
+   const area=footprintArea(b);
    sumFloorArea+=area*nFfull; maxFloors=Math.max(maxFloors,f2);
    const bTo=Math.min(f2,built); if(bTo<f1)return;
    const nF=bTo-f1+1, bh=nF*fh, y0=gl+(f1-1)*fh;
@@ -2075,34 +2092,54 @@ function rebuild(){
 
 // ───── 案件データの保存・読込 (JSON / AES暗号化対応) ─────
 function saveProjectJSON(){
+ if(window.FLOW?.busy){toast("読み込み完了後に保存してください","err");return;}
  const saveState=JSON.parse(JSON.stringify(U,(k,v)=>(k==="tex"||k==="raw"||k==="ents"||k==="_warn"||k==="_stats"||k==="_dimDist"||k==="_exporting"||k==="_titleMin"||k==="_acc"||k==="_hudMin"||k==="_pileCount"||k==="_pileNote"||k==="_crop"||k==="_mEdit"||k==="_snapHit"||k==="_toolsMin"||k==="_layersOpen"||k==="_cobjGroup"||k==="_roadClear"||k==="_roadRemain"||k==="sel"||k==="polyInput"||k==="calib"||k==="gsiStatus")?(k==="ents"?null:(k==="_warn"?undefined:null)):v));
  // 互換のためのメタ情報（将来バージョンで古いデータを安全に開くための目印）
  saveState._meta={app:"BimGen",appVer:APP_VER,schema:2,savedAt:new Date().toISOString()};
- const jsonStr=JSON.stringify(saveState,null,2);
+
  const dateStr=new Date().toISOString().slice(0,10).replace(/-/g,"");
  const baseName=`${U.p.name||"volume"}_${dateStr}`;
  // パスワード設定の確認
- const pw=(prompt("パスワードを設定しますか？\n設定する場合は入力してください。\n（空欄のままOKを押すと暗号化なしで保存します）")||"").trim();
+ const answer=prompt("パスワードを設定しますか？\n設定する場合は入力してください。\n（空欄のままOKを押すと暗号化なしで保存します）");
+ if(answer===null)return;
+ const pw=answer.trim();
+ if(answer&&!pw){toast("空白のみのパスワードは使えません","err");return;}
+ if(pw&&typeof CryptoJS==="undefined"){toast("暗号化機能を読み込めません。保存を中止しました","err");return;}
+ if(U.under.tex){
+  const choice=prompt("図面の保存方法を選んでください。\n1：表示ページを画像で含める（元のPDF・地図は含みません）\n2：図面を含めない（再添付が必要）","2");
+  if(choice===null)return;
+  if(choice!=="1"&&choice!=="2"){toast("1 または 2 を指定してください。保存を中止しました","err");return;}
+  if(choice==="1"){
+   try{
+    const img=U.under.tex.image, cv=document.createElement("canvas");
+    cv.width=img.naturalWidth||img.width;cv.height=img.naturalHeight||img.height;
+    cv.getContext("2d").drawImage(img,0,0);
+    const png=cv.toDataURL("image/png");
+    if(!png.startsWith("data:image/png;base64,"))throw Error();
+    saveState._meta.underPNG=png;
+   }catch(e){toast("図面を画像化できません。保存を中止しました","err");return;}
+  }
+ }
+ const jsonStr=JSON.stringify(saveState,null,2);
  let outStr, ext;
  if(pw){
-  if(typeof CryptoJS==="undefined"){toast("暗号化ライブラリ未読込のため、暗号化なしで保存します","err");outStr=jsonStr;ext=".json";}
-  else{
+  try{
    const encrypted=CryptoJS.AES.encrypt(jsonStr,pw).toString();
    outStr=JSON.stringify({encrypted:true,v:1,data:encrypted});
    ext=".bsjson";  // 暗号化済みファイルは拡張子で判別しやすくする
-  }
+  }catch(e){toast("暗号化に失敗しました。保存を中止しました","err");return;}
  }else{outStr=jsonStr;ext=".json";}
  const blob=new Blob([outStr],{type:"application/json"});
  const a=document.createElement("a");
  a.href=URL.createObjectURL(blob);
  a.download=baseName+ext;
  a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 function loadProjectJSON(file){
- snapshot();
  if(!file)return;
  const reader=new FileReader();
- reader.onload=(e)=>{
+ reader.onload=async(e)=>{
   try{
    const raw=e.target.result;
    let parsed;
@@ -2127,10 +2164,18 @@ function loadProjectJSON(file){
    }
    // ─── 以下は共通の展開処理 ───
    const _loadedMeta=parsed._meta||null;  // バージョン情報を退避
-   const cuTex=U.under.tex,cuRaw=U.under.raw,cuPages=U.under.pages,cuPage=U.under.page,cpTex=U.photo.tex;
+   if(!parsed.p||!Array.isArray(parsed.blocks)||!parsed.under||!parsed.photo||!parsed.tw||!parsed.site)throw Error("Invalid project");
+   const png=_loadedMeta?.underPNG;
+   let embedded=null;
+   if(png){
+    if(typeof png!=="string"||!png.startsWith("data:image/png;base64,"))throw Error("Invalid drawing");
+    embedded=await new THREE.TextureLoader().loadAsync(png);
+   }
+   resetToDefault();
    Object.assign(U,parsed);
    delete U._meta;  // メタ情報はUに混ぜない
-   U.under.tex=cuTex;U.under.raw=cuRaw;U.under.pages=cuPages;U.under.page=cuPage;U.photo.tex=cpTex;
+   U.under.tex=embedded;U.under.raw=null;U.under.pages=1;U.under.page=1;U.photo.tex=null;
+   U.dxf={...U.dxf,ents:null,raw:null};
    if(!U.road)U.road={w:8,side:"none"};
    if(U.road.dx==null)U.road.dx=0; if(U.road.dz==null)U.road.dz=0; if(U.road.ry==null)U.road.ry=0;
    if(U.road.walkDz==null)U.road.walkDz=0; if(U.road.walkW==null)U.road.walkW=1.6;
@@ -2170,7 +2215,8 @@ function loadProjectJSON(file){
    (U.blocks||[]).forEach(b=>{if(b.w==null){const A=posv(b.area,200),r=posv(b.ratio,1.5);b.w=+Math.sqrt(A*r).toFixed(1);b.d=+Math.sqrt(A/r).toFixed(1);}if(b.ry==null)b.ry=0;});
    (U.nbs||[]).forEach(n=>{if(n.ry==null)n.ry=0;});
    rebuild();renderPanel();U.auto=false;renderBar();
-   toast("案件データを読み込みました","ok");
+   beginDraft();
+   toast(embedded?"図面画像と案件を読み込みました":U.under.sourceName?"案件を読み込みました。元図は再添付してください":"案件データを読み込みました","ok");
   }catch(err){toast("読み込み失敗：ファイル形式を確認してください","err");}
  };
  reader.readAsText(file);
@@ -2416,7 +2462,7 @@ function cropUnder(p1,p2){
  if(x1-x0<8||y1-y0<8){toast("範囲が小さすぎます。もう少し広く2点を指定してください","err");return;}
  const cv=document.createElement("canvas"); cv.width=x1-x0; cv.height=y1-y0;
  try{cv.getContext("2d").drawImage(img,x0,y0,x1-x0,y1-y0,0,0,cv.width,cv.height);}catch(e){toast("この画像は切り取れません（外部画像の制限）","err");return;}
- if(!_underOrig)_underOrig={tex,width:U.under.width,dx:U.under.dx,dz:U.under.dz,raw:U.under.raw,pages:U.under.pages,page:U.under.page};
+ if(!_underOrig)_underOrig={tex,scaleOK:U.under.scaleOK,referenceM:U.under.referenceM,width:U.under.width,dx:U.under.dx,dz:U.under.dz,raw:U.under.raw,pages:U.under.pages,page:U.under.page};
  // 切り取り後の中心（ローカル）→ ワールドへ。幅は比例
  const cxl=((x0+x1)/2/IW)*w-w/2, cyl=h/2-((y0+y1)/2/IH)*h;
  const wc=underWorldFromLocal(cxl,cyl);
@@ -2428,36 +2474,59 @@ function cropUnder(p1,p2){
 window.startUnderCrop=()=>{if(!U.under.tex){toast("先に下敷きを読み込んでください","err");return;}U.under._crop={on:true,a:null};view("top");renderPanel();toast("切り取る範囲の対角2点を、下敷きの上でクリック（Escで中止）");};
 window.cancelUnderCrop=()=>{U.under._crop=null;renderPanel();};
 window.restoreUnder=()=>{if(!_underOrig)return;if(U.under.tex&&U.under.tex!==_underOrig.tex&&U.under.tex.dispose)U.under.tex.dispose();
- U.under.tex=_underOrig.tex;U.under.width=_underOrig.width;U.under.dx=_underOrig.dx;U.under.dz=_underOrig.dz;U.under.raw=_underOrig.raw;U.under.pages=_underOrig.pages;U.under.page=_underOrig.page;_underOrig=null;rebuild();renderPanel();toast("切り取り前に戻しました","ok");};
-async function loadUnderFile(file){
- _underOrig=null; U.under._crop=null;
+ U.under.scaleOK=_underOrig.scaleOK;U.under.referenceM=_underOrig.referenceM;U.under.tex=_underOrig.tex;U.under.width=_underOrig.width;U.under.dx=_underOrig.dx;U.under.dz=_underOrig.dz;U.under.raw=_underOrig.raw;U.under.pages=_underOrig.pages;U.under.page=_underOrig.page;_underOrig=null;rebuild();renderPanel();toast("切り取り前に戻しました","ok");};
+function needsScale(){
+ return !!U.under?.tex && (U.under.scaleOK!==true||!(Number.isFinite(U.under.width)&&U.under.width>0));
+}
+let drawingRequest=0;
+async function loadUnderFile(file,fromFlow=false){
  if(!file)return;
- U.under.lock=false;   // v65: 新しい図面は位置合わせが必要なので移動可で始める
- if(file.type==="application/pdf"){
-  const buf=await file.arrayBuffer();
-  U.under.raw=buf;
-  const pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;
-  U.under.pages=pdf.numPages;U.under.page=Math.min(U.under.page,pdf.numPages);
-  await renderPdfPage();
- }else{
-  const url=URL.createObjectURL(file);
-  new THREE.TextureLoader().load(url,t=>{if(U.under.tex)U.under.tex.dispose();U.under.tex=t;U.under.raw=null;U.under.pages=1;setUnderMoveMode(true);renderPanel();toast("下地操作をONにしました。ドラッグ＝移動 / Ctrl＋ドラッグ＝回転","ok");});
+ const u=U.under, request=++drawingRequest;
+ try{
+  const pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
+  let tex,raw=null,pages=1;
+  if(pdf){
+   raw=await file.arrayBuffer();
+   const doc=await pdfjsLib.getDocument({data:raw.slice(0)}).promise;
+   pages=doc.numPages;tex=await pdfTexture(doc,1);
+  }else{
+   const url=URL.createObjectURL(file);
+   try{tex=await new THREE.TextureLoader().loadAsync(url);}
+   finally{URL.revokeObjectURL(url);}
+  }
+  if(u!==U.under||request!==drawingRequest){tex.dispose();return false;}
+  _underOrig=null;u.tex?.dispose();
+  Object.assign(u,{tex,raw,page:1,pages,sourceName:file.name,sourcePage:1,sourcePDF:pdf,
+   scaleOK:false,referenceM:null,lock:false,_crop:null});
+  if(fromFlow)Object.assign(u,{dx:0,dz:0,rot:0,width:60});
+  _hist.length=0;
+  setUnderMoveMode(true);renderPanel();rebuild();
+  return true;
+ }catch(e){
+  if(fromFlow)throw e;
+  toast("図面を読み込めませんでした","err");return false;
  }
 }
-async function renderPdfPage(){
- if(!U.under.raw)return;
- const pdf=await pdfjsLib.getDocument({data:U.under.raw.slice(0)}).promise;
- const page=await pdf.getPage(Math.min(Math.max(1,Math.round(U.under.page)),pdf.numPages));
+async function pdfTexture(pdf,n){
+ const page=await pdf.getPage(n);
  const vp=page.getViewport({scale:1});
  const scale=1800/vp.width;
  const v2=page.getViewport({scale});
  const cv=document.createElement("canvas");cv.width=v2.width;cv.height=v2.height;
  await page.render({canvasContext:cv.getContext("2d"),viewport:v2}).promise;
- if(U.under.tex)U.under.tex.dispose();
  const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;
- U.under.tex=tex;setUnderMoveMode(true);
- renderPanel();
- toast("下地操作をONにしました。ドラッグ＝移動 / Ctrl＋ドラッグ＝回転","ok");
+ return tex;
+}
+async function renderPdfPage(n=U.under.page,tutorial=false){
+ const u=U.under,request=++drawingRequest;
+ if(!u.raw||!Number.isInteger(n)||n<1||n>u.pages)return false;
+ const pdf=await pdfjsLib.getDocument({data:u.raw.slice(0)}).promise;
+ const tex=await pdfTexture(pdf,n);
+ if(u!==U.under||request!==drawingRequest||!u.raw){tex.dispose();return false;}
+ u.tex?.dispose();_underOrig=null;_hist.length=0;
+ Object.assign(u,{tex,page:n,sourcePage:n,scaleOK:tutorial,referenceM:null,_crop:null,lock:false});
+ setUnderMoveMode(true);renderPanel();rebuild();
+ return true;
 }
 function loadPhotoFile(file){
  if(!file)return;
@@ -2492,6 +2561,7 @@ const _hist=[]; let _histLast=0, _histKey="";
 const _SNAP_SKIP=(k)=>(k==="tex"||k==="raw"||k==="ents"||k==="_warn"||k==="_stats"||k==="_dimDist"||k==="_exporting"||k==="_titleMin"||k==="_acc"||k==="_hudMin"||k==="_pileCount"||k==="_pileNote"||k==="_crop"||k==="_mEdit"||k==="_snapHit"||k==="_toolsMin"||k==="_layersOpen"||k==="_cobjGroup"||k==="_roadClear"||k==="_roadRemain"||k==="sel"||k==="polyInput"||k==="calib"||k==="gsiStatus");
 // key: 同じ操作（スライダー連続など）は700ms以内なら1回にまとめる
 function snapshot(key){
+ if(!draftId&&!draftDemo&&!document.body.classList.contains("start-open")&&document.getElementById("start")?.classList.contains("hide"))beginDraft();
  const now=Date.now();
  if(key&&key===_histKey&&now-_histLast<700){_histLast=now;return;}
  try{
@@ -2521,19 +2591,51 @@ window.undo=undo;
 const DRAFT_KEY="bimgen_draft", DRAFT_OFF="bimgen_draft_off";
 let _draftT=null;
 function draftEnabled(){try{return localStorage.getItem(DRAFT_OFF)!=="1";}catch(e){return false;}}
+const PREVIOUS_DRAFT="bimgen_previous_draft";
+let draftId=null, draftLast="", draftWarned=false, draftDemo=false;
+function beginDraft(id){
+ draftId=id||Date.now()+"-"+Math.random().toString(36).slice(2);
+ draftLast="";draftWarned=false;draftDemo=false;
+ scheduleDraft();
+}
+function stopDraft(demo=false){
+ clearTimeout(_draftT);draftId=null;draftLast="";draftDemo=demo;
+}
+function draftFailure(){
+ if(!draftWarned)toast("自動退避に失敗しました。案件をファイルに保存してください","err");
+ draftWarned=true;
+}
 function saveDraft(){
- if(!draftEnabled())return;
- try{const s=JSON.stringify(U,(k,v)=>_SNAP_SKIP(k)?undefined:v);
-  localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),name:U.p.name||"",data:s}));
-  if(isTutorialFinishCandidate(U))localStorage.setItem(TUTORIAL_FINISH_KEY,s);
- }catch(e){/* 容量超過等は無視 */}
+ if(!draftId||draftDemo)return;
+ try{
+  if(localStorage.getItem(DRAFT_OFF)==="1")return;
+  const s=JSON.stringify(U,(k,v)=>_SNAP_SKIP(k)?undefined:v);
+  if(s===draftLast)return;
+  const next={id:draftId,savedAt:Date.now(),name:U.p.name||"",data:s};
+  const previous=readDraft();
+  if(previous&&previous.id!==draftId&&previous.data!==s){
+   // Never discard the old backup when the new draft exceeds the storage quota.
+   const oldBackup=localStorage.getItem(PREVIOUS_DRAFT);
+   try{
+    localStorage.setItem(PREVIOUS_DRAFT,JSON.stringify(previous));
+    localStorage.setItem(DRAFT_KEY,JSON.stringify(next));
+   }catch(e){
+    if(oldBackup==null)localStorage.removeItem(PREVIOUS_DRAFT);
+    else localStorage.setItem(PREVIOUS_DRAFT,oldBackup);
+    throw e;
+   }
+  }else localStorage.setItem(DRAFT_KEY,JSON.stringify(next));
+
+  draftLast=s;draftWarned=false;
+  if(isTutorialFinishCandidate(U))cacheTutorialFinishState(U);
+ }catch(e){draftFailure();}
 }
 function scheduleDraft(){clearTimeout(_draftT);_draftT=setTimeout(saveDraft,2000);}
 setInterval(saveDraft,15000);
 window.addEventListener("beforeunload",saveDraft);
 window.addEventListener("pagehide",saveDraft);                       // iOS/Android：タブ切替・閉じる
 document.addEventListener("visibilitychange",()=>{if(document.hidden)saveDraft();});
-function readDraft(){try{const j=localStorage.getItem(DRAFT_KEY);return j?JSON.parse(j):null;}catch(e){return null;}}
+function readDraft(key=DRAFT_KEY){try{const j=localStorage.getItem(key);return j?JSON.parse(j):null;}catch(e){return null;}}
 const TUTORIAL_FINISH_KEY="bimgen_tutorial_finish_profile_v1";
 function isTutorialFinishCandidate(p){
  try{
@@ -2574,15 +2676,15 @@ function applyState(p){
  if(U.site&&U.site.active==null)U.site.active=true;
  migrateLegacyVehicles();
 }
-window.restoreDraft=()=>{
- const d=readDraft(); if(!d){toast("下書きがありません");return;}
- try{snapshot();applyState(JSON.parse(d.data));if(typeof closeStart==="function")closeStart();rebuild();renderPanel();renderBar();
-  toast("前回の続きを復元しました（"+new Date(d.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"）","ok");
+window.restoreDraft=(previous=false)=>{
+ const d=readDraft(previous?PREVIOUS_DRAFT:DRAFT_KEY);if(!d){toast("下書きがありません");return;}
+ try{const state=JSON.parse(d.data);resetToDefault();applyState(state);beginDraft(d.id);closeStart();rebuild();renderPanel();renderBar();
+  toast("前回の続きを復元しました（"+new Date(d.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"）"+(U.under.sourceName?" 元図は再添付してください":""),"ok");
  }catch(e){toast("下書きの復元に失敗しました","err");}
 };
-window.setDraftEnabled=(on)=>{try{if(on)localStorage.removeItem(DRAFT_OFF);else{localStorage.setItem(DRAFT_OFF,"1");localStorage.removeItem(DRAFT_KEY);}}catch(e){}
+window.setDraftEnabled=(on)=>{try{if(on){localStorage.removeItem(DRAFT_OFF);draftLast="";}else{localStorage.setItem(DRAFT_OFF,"1");localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(PREVIOUS_DRAFT);}}catch(e){draftFailure();return;}
  toast(on?"自動退避をオンにしました":"自動退避をオフにし、下書きを削除しました");};
-window.clearDraft=()=>{try{localStorage.removeItem(DRAFT_KEY);}catch(e){}toast("下書きを削除しました");if(typeof openStart==="function")openStart();};
+window.clearDraft=()=>{stopDraft();try{localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(PREVIOUS_DRAFT);}catch(e){draftFailure();return;}toast("下書きを削除しました");if(typeof openStart==="function")openStart();};
 document.addEventListener("keydown",(e)=>{
  const tg=e.target; const inField=tg&&(tg.tagName==="INPUT"||tg.tagName==="TEXTAREA"||tg.tagName==="SELECT");
  if(U.polyInput&&U.polyInput.on&&!inField){
@@ -2601,6 +2703,7 @@ document.addEventListener("keydown",(e)=>{
 });
 
 window.S=(path,v,re=true)=>{snapshot(path);const ks=path.split(".");let o=U;while(ks.length>1)o=o[ks.shift()];o[ks[0]]=v;
+ if(path==="under.width"){U.under.scaleOK=false;U.under.referenceM=null;}
  if(path==="tw.fenceGateSeg"){if(v<0){U.tw.fenceGate="none";}else{if(U.tw.fenceGate==="none")U.tw.fenceGate="front";}}
  if(re)rebuildThrottled();};
 // ───── 折りたたみセクション（アコーディオン）─────
@@ -2918,7 +3021,10 @@ window.setCOSize=(i,key)=>{const c=U.cobj[i];if(!c)return;const sz=cobjSize(c.ty
 window.setCOParam=(i,k,v)=>{const c=U.cobj[i];if(!c)return;const n=parseFloat(v);if(!isFinite(n))return;snapshot("co."+i+"."+k);c[k]=n;rebuildThrottled();};
 window.setCOHeight=(i,v)=>{const c=U.cobj[i];if(!c)return;const n=parseFloat(v);if(!isFinite(n))return;const spec=c.type==="towercrane"?craneSpec(c.size):null;const lo=spec&&spec.selfH?spec.selfH:0.1,hi=spec&&spec.maxInstallH?spec.maxInstallH:80;snapshot("co."+i+".h");c.h=Math.max(lo,Math.min(hi,n));rebuild();renderPanel();if(typeof renderMobile==="function")renderMobile();};
 window.selCO=(i)=>{U.sel="co:"+i;rebuild();renderPanel();};
-window.setPage=async(v)=>{U.under.page=v;await renderPdfPage();};
+window.setPage=async(v)=>{
+ try{return await renderPdfPage(Number(v),false);}
+ catch(e){toast("ページを読み込めませんでした","err");return false;}
+};
 
 // 諸元タブの自動算出チップだけを部分更新（入力フォーカスを保つ）
 function updateShoshiChips(){
@@ -3239,7 +3345,7 @@ function renderPanel(){
     ${CK("PDFを動かすと敷地・建物・仮設も一緒に動く",U.under.linkSite!==false,"(v)=>S('under.linkSite',v)")}
     <div class="hint" style="margin:2px 0 0">手順：①地図を取得（自動で固定）→②PDFを読込・切り取り→③縮尺と回転を合わせ、地図の上へドラッグ→④固定してから敷地・建物をなぞる。</div></div>`:""}
   ${U.under.raw?`<button class="addbtn" style="margin-bottom:8px" onclick="parsePdfSummary()">📄 設計概要を自動読取（β）→ 諸元へ反映</button>`:""}
-  ${U.under.pages>1?`<label class="f"><span>PDFページ（全${U.under.pages}p）</span><input type="number" min="1" max="${U.under.pages}" value="${U.under.page}" oninput="setPage(this.value)"></label>`:""}
+  ${U.under.pages>1?`<label class="f"><span>PDFページ（全${U.under.pages}p）</span><input type="number" min="1" max="${U.under.pages}" value="${U.under.page}" onchange="setPage(this.value)"></label>`:""}
   ${CK("下敷きを表示",U.under.show,"(v)=>S('under.show',v)")}
   <div style="border-top:1px solid var(--line);margin:8px 0 4px"></div>
   <div style="font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px">キャリブレーション（正確な縮尺合わせ）</div>
@@ -3456,6 +3562,7 @@ function renderPanel(){
 // 判定項目を集約（検討シート出力でも共用）
 function collectChecks(){
  const out=[];
+ if(needsScale())out.push({cat:"図面",label:"縮尺",val:"未確認",lv:"ng",note:"寸法合わせをしてください"});
  // 1) 道路使用（生コン車＋ポンプ車）
  try{const r=roadworkCalc();
   out.push({cat:"道路使用",label:"縦列（ミキサー+ポンプ）",val:`必要${r.lineLen}m / 間口${r.front}m`,lv:r.fitFront===null?"na":(r.fitFront?"ok":"ng"),
@@ -3480,8 +3587,7 @@ function collectChecks(){
  // 4) 法規（建蔽率・容積率：目安値と比較）
  try{const site=posv(U.p.siteArea,0)||siteArea();const st=U._stats||{floorArea:0};
   const tFloor=posv(U.p.tArea,0)||st.floorArea;
-  let bcArea=posv(U.p.bldgArea,0);
-  if(!bcArea){U.blocks.forEach(b=>{if(Math.max(1,Math.round(posv(b.f1,1)))===1)bcArea+=posv(b.w,10)*posv(b.d,10);});}
+ const bcArea=buildingArea();
   if(site>0){const bcr=bcArea/site*100,far=tFloor/site*100;
    const bl=posv(U.p.bcrLimit,0), fl=posv(U.p.farLimit,0);   // 任意の限度（緩和込み）。0なら目安判定
    if(bl>0)out.push({cat:"法規",label:`建蔽率（限度${bl}%）`,val:`${bcr.toFixed(0)}%`,lv:bcr>bl?"ng":(bcr>bl-5?"warn":"ok"),note:bcr>bl?"限度超過→建築面積の見直し":(bcr>bl-5?"限度まで余裕5%未満":"限度内")});
@@ -3537,8 +3643,7 @@ function renderTitle(){
  const st=U._stats||{floorArea:0,maxFloors:0};
  // 敷地面積・建築面積は実測値（諸元入力）を優先、空欄なら形状から算出
  const site = posv(U.p.siteArea,0) || siteArea();
- let bcArea = posv(U.p.bldgArea,0);
- if(!bcArea){ U.blocks.forEach(b=>{const f1=Math.max(1,Math.round(posv(b.f1,1)));if(f1===1){const W=posv(b.w,Math.sqrt(posv(b.area,200)*posv(b.ratio,1.5)));const D=posv(b.d,Math.sqrt(posv(b.area,200)/posv(b.ratio,1.5)));bcArea+=W*D;}}); }
+ const bcArea=buildingArea();
  // 延床は実測値（諸元）を優先、空欄なら形状概算
  const tFloor = posv(U.p.tArea,0) || st.floorArea;
  const far=site>0?(tFloor/site*100):0, bcr=site>0?(bcArea/site*100):0;
@@ -3597,10 +3702,7 @@ function buildBIMMeta(){
  const H=posv(U.p.height,42), fh=+(H/floorsAll).toFixed(3);
  const site = posv(U.p.siteArea,0) || siteArea();
  const st=U._stats||{floorArea:0,maxFloors:0};
- let bcAuto=0; U.blocks.forEach(b=>{const f1=Math.max(1,Math.round(posv(b.f1,1)));if(f1===1){
-   if(b.shape==="poly"&&Array.isArray(b.poly)){let a2=0;for(let i=0;i<b.poly.length;i++){const p=b.poly[i],q=b.poly[(i+1)%b.poly.length];a2+=p.x*q.z-q.x*p.z;}bcAuto+=Math.abs(a2)/2;}
-   else{const W=posv(b.w,12),D=posv(b.d,10);bcAuto+=W*D;}}});
- const bcArea = posv(U.p.bldgArea,0) || bcAuto;
+ const bcArea=buildingArea();
  const tFloor = posv(U.p.tArea,0) || st.floorArea;
  const prA=posv(U.p.privArea,0), consA=posv(U.p.consArea,0), un=Math.round(posv(U.p.units,0));
  return {
@@ -3978,6 +4080,7 @@ function _shot(viewKey){
 }
 const _esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function exportSheet(){
+ if(needsScale()||window.FLOW?.busy){toast("図面の読み込みと寸法合わせを完了してから出力してください","err");return;}
  // ポップアップ制限対策：クリック直後に空タブを確保（後で内容を書き込む）
  let pop=null; try{pop=window.open("","_blank");}catch(e){pop=null;}
  if(pop){try{pop.document.write("<title>検討シートを作成中…</title><p style='font-family:sans-serif;padding:24px;color:#555'>検討シートを作成しています…</p>");}catch(e){}}
@@ -3989,8 +4092,8 @@ function exportSheet(){
  // データ収集
  const checks=collectChecks(); const si=slopeInfo(); let rc=null; try{rc=roadworkCalc();}catch(e){}
  const site=posv(U.p.siteArea,0)||siteArea(); const st=U._stats||{floorArea:0};
- const tFloor=posv(U.p.tArea,0)||st.floorArea; let bcArea=posv(U.p.bldgArea,0);
- if(!bcArea){U.blocks.forEach(b=>{if(Math.max(1,Math.round(posv(b.f1,1)))===1)bcArea+=posv(b.w,10)*posv(b.d,10);});}
+ const tFloor=posv(U.p.tArea,0)||st.floorArea;
+ const bcArea=buildingArea();
  const far=site>0?tFloor/site*100:0, bcr=site>0?bcArea/site*100:0;
  const d=new Date(); const ymd=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
  const lvLabel={ok:"OK",warn:"注意",ng:"要検討",na:"—"};
@@ -4053,7 +4156,7 @@ ${cobjRows?`<table><tr><th>種別</th><th>サイズ</th><th>位置 X,Z (m)</th><
 <tr><td>用途・構造</td><td>${_esc(U.p.use)}・${_esc(U.p.struct)}造</td></tr>
 <tr><td>規模</td><td>地上${Math.round(posv(U.p.floors,0))}階　最高高さ ${posv(U.p.height,0)} m${posv(U.p.units,0)?`　${Math.round(posv(U.p.units,0))}戸`:""}</td></tr>
 <tr><td>敷地面積</td><td class="n">${site.toFixed(1)} m²${posv(U.p.siteArea,0)?"":"（形状から算出）"}</td></tr>
-<tr><td>建築面積 / 建蔽率</td><td class="n">${bcArea.toFixed(1)} m² / <span class="${posv(U.p.bcrLimit,0)?(bcr>posv(U.p.bcrLimit,0)?"ng":"ok"):(bcr>80?"ng":bcr>60?"warn":"ok")}">${bcr.toFixed(0)}%</span>${posv(U.p.bcrLimit,0)?`（限度 ${posv(U.p.bcrLimit,0)}%${U.p.bcrNote?"・"+_esc(U.p.bcrNote):""}）`:""}</td></tr>
+<tr><td>建築面積（${posv(U.p.bldgArea,0)?"入力値":"1F合計・重複未調整"}） / 建蔽率</td><td class="n">${bcArea.toFixed(1)} m² / <span class="${posv(U.p.bcrLimit,0)?(bcr>posv(U.p.bcrLimit,0)?"ng":"ok"):(bcr>80?"ng":bcr>60?"warn":"ok")}">${bcr.toFixed(0)}%</span>${posv(U.p.bcrLimit,0)?`（限度 ${posv(U.p.bcrLimit,0)}%${U.p.bcrNote?"・"+_esc(U.p.bcrNote):""}）`:""}</td></tr>
 <tr><td>延床面積 / 容積率</td><td class="n">${tFloor.toFixed(1)} m² / <span class="${posv(U.p.farLimit,0)?(far>posv(U.p.farLimit,0)?"ng":"ok"):(far>500?"ng":far>300?"warn":"ok")}">${far.toFixed(0)}%</span>${posv(U.p.farLimit,0)?`（限度 ${posv(U.p.farLimit,0)}%）`:""}${posv(U.p.tArea,0)?"":"（形状概算）"}</td></tr>
 <tr><td>建物構成</td><td>${_esc(U.blocks.map(b=>`${b.label} ${b.f1}-${b.f2}F（${posv(b.w,0)}×${posv(b.d,0)}m）`).join("、"))}</td></tr>
 </table>
@@ -4075,6 +4178,7 @@ ${annotRows?`<h2>注記・申し送り（${(U.annot||[]).length}）</h2><table><
 ${subRows?`<h2>地下支障物（参考）</h2><table><tr><th>種別</th><th>幅×長</th><th>位置 X,Z (m)</th></tr>${subRows}</table>`:""}
 <div class="sign"><div>確認者</div><div>上長確認</div><div>備考</div></div>
 </div></div>
+${U.under.sourceName?`<div class="note">図面　${_esc(U.under.sourceName)}　／　元ページ ${numv(U.under.sourcePage,1)}　／　${U.under.tex?(U.under.referenceM?"基準寸法 "+numv(U.under.referenceM,0)+" m":"位置合わせ済み"):"元図未添付・照合要"}</div>`:""}
 <div class="note">※本シートはBimGenによる初期検討の目安であり、正式な設計・施工計画・法規適合・許認可の可否を保証するものではありません。判定は一般的な基準による概算です。地図を含む場合の出典：国土地理院。</div>
 </body></html>`;
  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
@@ -4157,6 +4261,7 @@ const BIM_SAMPLE={
 };
 window.openBimSample=()=>{
  resetToDefault();
+ stopDraft(true);
  deepMerge(U,{p:BIM_SAMPLE.p,site:BIM_SAMPLE.site,road:BIM_SAMPLE.road,roadwork:BIM_SAMPLE.roadwork,tw:BIM_SAMPLE.tw,geo:BIM_SAMPLE.geo,layers:BIM_SAMPLE.layers,roadcond:BIM_SAMPLE.roadcond});
  ["blocks","roads","cobj","subsurface","annot","nbs"].forEach(k=>{U[k]=JSON.parse(JSON.stringify(BIM_SAMPLE[k]));});
  U.site.poly=JSON.parse(JSON.stringify(BIM_SAMPLE.site.poly)); U.site.h=BIM_SAMPLE.site.h.slice(); U.tw.fencePts=JSON.parse(JSON.stringify(BIM_SAMPLE.tw.fencePts));
@@ -4210,6 +4315,7 @@ const REAL_DEMO={
 };
 function loadRealDemoState(tutorial){
  resetToDefault();
+ stopDraft(true);
  deepMerge(U,{p:REAL_DEMO.p,site:REAL_DEMO.site,road:REAL_DEMO.road,roadwork:REAL_DEMO.roadwork,tw:REAL_DEMO.tw,layers:REAL_DEMO.layers,roadcond:REAL_DEMO.roadcond});
  ["blocks","roads","cobj","subsurface","annot","nbs"].forEach(k=>{U[k]=JSON.parse(JSON.stringify(REAL_DEMO[k]));});
  U.site.poly=JSON.parse(JSON.stringify(REAL_DEMO.site.poly));U.site.h=[0,0,0,0];U.tw.fencePts=JSON.parse(JSON.stringify(REAL_DEMO.tw.fencePts));U.ojt=Object.assign({},REAL_DEMO.ojt);
@@ -4227,6 +4333,7 @@ async function loadTutorialFinishedProject(skipped){
  const saved=readTutorialFinishState();
  if(saved){
   resetToDefault();
+ stopDraft(true);
   applyState(JSON.parse(JSON.stringify(saved)));
   U.auto=false;U.sel=null;
   U.tab="施工/CAD";U.tabGroup="3";
@@ -4262,6 +4369,7 @@ window.openRealDemo=()=>{
  if(typeof window.v4DemoEnter==="function")window.v4DemoEnter(loadDemo);else loadDemo();
 };
 function resetToDefault(){
+ saveDraft();stopDraft();_underOrig=null;
  // U を初期状態に戻す（テクスチャ等は破棄）
  const def=JSON.parse(_U_DEFAULT);
  if(U.under.tex&&U.under.tex.dispose)U.under.tex.dispose();
@@ -4273,6 +4381,7 @@ function resetToDefault(){
 function deepMerge(t,s){for(const k in s){if(s[k]&&typeof s[k]==="object"&&!Array.isArray(s[k])&&t[k]&&typeof t[k]==="object"){deepMerge(t[k],s[k]);}else t[k]=s[k];}return t;}
 window.newBlank=()=>{
  resetToDefault();
+ beginDraft();
  U.p.name="新規案件（図面から）"; U.blocks=[]; U.site.active=false;U.site.poly=null; U.road.show=false; U.road.walkShow=false; U.tw.person=false; U.tw.fence=false; U.tw.crane=false; U.tw.scaffold=false; U.tw.ev=false; U.tw.mixer=false; U.tw.poles=false; U.nbs=[];
  U.tab="諸元"; U.tabGroup="1";
  closeStart(); rebuild();renderPanel();renderBar();view("bird");
@@ -4281,6 +4390,7 @@ window.newBlank=()=>{
 window.newFromTemplate=(key)=>{
  const tp=TEMPLATES.find(t=>t.key===key); if(!tp)return;
  resetToDefault();
+ beginDraft();
  U.p.name="新規案件（"+tp.name+"）";
  deepMerge(U,{p:tp.p,site:tp.site,road:tp.road||{},tw:tp.tw||{}}); U.road.walkShow=false; U.tw.person=false; U.tw.poles=false;
  U.blocks=JSON.parse(JSON.stringify(tp.blocks)); U.cobj=tp.cobj?JSON.parse(JSON.stringify(tp.cobj)):[];
@@ -4297,6 +4407,7 @@ window.newFromTemplate=(key)=>{
 window.openFromCompas=(d)=>{
  if(!d||typeof d!=="object"||!d.p)return false;
  resetToDefault();
+ beginDraft();
  const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
  deepMerge(U,{p});
  const pts=(a)=>Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.z)).slice(0,200).map(q=>({x:+(+q.x).toFixed(2),z:+(+q.z).toFixed(2)})):[];
@@ -4327,6 +4438,7 @@ window.compasFromHash=()=>{
 };
 window.openDemoCase=()=>{
  resetToDefault();
+ stopDraft(true);
  deepMerge(U,DEMO_CASE); U.road.walkShow=false; U.tw.person=false; U.tw.poles=false;
  U.blocks=JSON.parse(JSON.stringify(DEMO_CASE.blocks));U.cobj=JSON.parse(JSON.stringify(DEMO_CASE.cobj));
  U.annot=JSON.parse(JSON.stringify(DEMO_CASE.annot));U.nbs=JSON.parse(JSON.stringify(DEMO_CASE.nbs));
@@ -4349,7 +4461,7 @@ async function tutorialLoadPlan(){
   U.under.raw=buf;U.under.pages=1;U.under.page=1;
   U.under.show=true;U.under.width=52;U.under.opacity=.94;U.under.rot=0;U.under.dx=0;U.under.dz=0;
   U.layers.under=true;U.layers.site=false;
-  await renderPdfPage();
+  await renderPdfPage(1,true);
   if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==2)return;
   view("top",{instant:true});v4Nudge("SAMPLE PDF / LOADED");tutorialSetStep(3);
  }catch(err){toast("サンプルPDFを読み込めませんでした。通信を確認して再試行してください","err");}
@@ -4574,6 +4686,7 @@ window.openStart=()=>{
  s.className="v4-start";
  const d=(draftEnabled&&draftEnabled())?readDraft():null;
  const resume=d?`<button class="v4-resume" onclick="restoreDraft()"><span>RESUME</span><b>前回の続きから</b><small>${_esc(d.name||"（案件名未入力）")}</small></button>`:"";
+ const older=draftEnabled()?readDraft(PREVIOUS_DRAFT):null;
  s.innerHTML=`<div class="v4-start-card">
   <div class="v4-start-top">
    <div class="v4-brand"><span class="v4-brand-mark">BG</span><div><b>BimGen</b><small>CONSTRUCTION COMMAND INTERFACE</small></div></div>
@@ -4609,6 +4722,7 @@ window.openStart=()=>{
   </div>
 
   ${resume}
+  ${older?`<button class="v4-resume" onclick="restoreDraft(true)"><span>BACKUP</span><b>ひとつ前の案件</b><small>${_esc(older.name||"（案件名未入力）")}</small></button>`:""}
 
   <details class="v4-more">
    <summary><span>OTHER ENTRY</span> その他のサンプル・保存データを開く <b>＋</b></summary>
@@ -5184,6 +5298,7 @@ window.quickCreate=()=>{
  const use=(g("qc-use")&&g("qc-use").value)||"共同住宅（賃貸）", st=(g("qc-struct")&&g("qc-struct").value)||"RC";
  const fl=Math.round(v("qc-floors",5)), bw=v("qc-bw",12), bd=v("qc-bd",10), sw=v("qc-sw",18), sd=v("qc-sd",16), rw=v("qc-rw",6);
  resetToDefault();
+ beginDraft();
  U.p.name=name;U.p.use=use;U.p.struct=st;U.p.floors=fl;U.p.height=+(fl*(st==="S"?3.6:3.1)).toFixed(1);U.p.tArea=+(bw*bd*fl*0.95).toFixed(0);
  U.site.w=sw;U.site.d=sd;U.road.w=rw;U.road.show=true;U.road.walkShow=false;U.tw.person=false;U.tw.poles=false;
  U.blocks=[{id:1,label:"建物",f1:1,f2:fl,w:bw,d:bd,dx:0,dz:0,ry:0}];
