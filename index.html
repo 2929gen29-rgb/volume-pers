@@ -51,9 +51,12 @@
 <div id="drag">物体上：<b>ドラッグ＝移動 / Ctrl＋ドラッグ＝回転</b>。空白部：<b>ドラッグ＝画面移動 / Ctrl＋ドラッグ＝視点回転</b>。PDF・地図は「下地を動かす」をON。</div>
 
 <script src="models.js"></script>
+<script src="project.js"></script>
+<script src="drafts.js"></script>
 <script src="app.js"></script>
 <script src="flow.js"></script>
 <script src="pages.js"></script>
+<script src="quantities.js"></script>
 <script>
 // ───── 起動画面 → アクセスコード（社内利用の人除け）─────
 // 注意：これはURLを知っただけの第三者が使えないようにする簡易ロックです。
@@ -131,17 +134,13 @@
 </script>
 <script>
 // ───── Service Worker 登録＋自動更新（強制リロード不要化）─────
-// 仕組み：新しいSWが有効化(controllerchange)されたら、その瞬間に1回だけ自動リロード。
-//         これにより「Chrome/iPhoneで古い画面が出る→手動で強制リロード」を解消する。
+// 編集中の図面と入力内容を保つ。新しい版は次に開くときに使う。
 if ("serviceWorker" in navigator) {
-  let refreshing = false;
-  // 初回SW登録時は入力中リロードを避ける。既にSW管理下のページだけ新版取得時に自動リロードする。
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (refreshing) return;
-    refreshing = true;
-    window.location.reload();
+    if (typeof saveDraft==="function") saveDraft();
+    if (typeof toast==="function") toast("新版を取得しました。次回起動時に反映されます。");
   });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").then(reg => {
