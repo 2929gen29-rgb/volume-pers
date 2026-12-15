@@ -5,14 +5,14 @@
 //       → GitHub更新が「強制リロード無し」で次回アクセス時に反映される
 //   ・CDNの重いライブラリ = Cache First（速度優先・滅多に変わらない）
 //   ・SW更新時は skipWaiting + clients.claim で即時有効化
-//       → index.html 側の controllerchange で1回だけ自動リロード
+//       → 作業中の画面は維持し、次回起動時に更新
 // ───────────────────────────────────────────────
-const VERSION = "v75";                 // ★更新時はここだけ上げる
+const VERSION = "v76";                 // ★更新時はここだけ上げる
 const CACHE   = "vp-" + VERSION;
 
 // アプリ本体（毎回ネットワーク優先で取りに行く）
 const APP_SHELL = [
-  "./", "./index.html", "./style.css", "./models.js", "./app.js", "./flow.js", "./pages.js",
+  "./", "./index.html", "./style.css", "./models.js", "./project.js", "./drafts.js", "./quantities.js", "./app.js", "./flow.js", "./pages.js",
   "./vendor_dxf-parser.js", "./manifest.json", "./tutorial-plan.pdf"
 ];
 // CDN（キャッシュ優先・バージョン固定で変わらない）
@@ -27,7 +27,11 @@ const CDN_ASSETS = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.allSettled([...APP_SHELL, ...CDN_ASSETS].map(u => c.add(u))))
+      .then(async c => {
+        const core=APP_SHELL.filter(u=>/\.(js|html|css)$/.test(u));
+        await c.addAll(core);
+        await Promise.allSettled([...APP_SHELL.filter(u=>!core.includes(u)), ...CDN_ASSETS].map(u => c.add(u)));
+      })
       .then(() => self.skipWaiting())   // 新SWを待たせず即 waiting → activate へ
   );
 });
@@ -35,7 +39,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => /^vp-v[0-9]+$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())  // 開いている全タブを即この新SWの管理下へ
   );
 });
@@ -66,6 +70,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
+  if(new URL(req.url).origin!==self.location.origin)return;
   // アプリ本体：Network First（ネット優先 → 取れたらキャッシュ更新 → 失敗時のみキャッシュ）
   e.respondWith(
     fetch(req).then(res => {
@@ -75,7 +80,7 @@ self.addEventListener("fetch", (e) => {
       }
       return res;
     }).catch(() =>
-      caches.match(req).then(hit => hit || caches.match("./index.html"))
+      caches.match(req).then(hit => hit || (req.mode==="navigate" ? caches.match("./index.html") : Response.error()))
     )
   );
 });
