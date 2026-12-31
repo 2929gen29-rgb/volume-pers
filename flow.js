@@ -69,6 +69,11 @@ function goStep(i){
  enterStep(i);
 }
 window.flowGo=goStep;
+window.flowRefresh=()=>{if(FLOW.on)renderFlow(true);};
+// スマホ縦：今の手順を押すと、7つの手順が一覧で開く（PCは常に並んでいる）
+window.flowSteps=(i)=>{if(isNarrow()&&!FLOW.guide)$("#flowbar").classList.toggle("open");else goStep(i);};
+document.addEventListener("pointerdown",(e)=>{const b=$("#flowbar.open");if(b&&!e.target.closest(".fb-steps"))b.classList.remove("open");},true);
+document.addEventListener("click",(e)=>{const b=$("#flowbar.open");if(b&&e.target.closest(".fs:not(.now)"))b.classList.remove("open");});
 function leaveStep(i){
  const k=STEPS[i].key;
  if(k==="draw"){if(U.under&&U.under._crop)U.under._crop=null;FLOW.cal.on=false;clearCal();}
@@ -427,7 +432,7 @@ function stepper(){
  return STEPS.map((s,i)=>{
   const st=i<FLOW.step?"done":i===FLOW.step?"now":"next";
   const dot=st==="done"?'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>':(i+1);
-  return `<button class="fs ${st}" onclick="flowGo(${i})" ${i>FLOW.step+1&&i<5?"disabled":""}><i>${dot}</i><span>${s.label}</span></button>`+(i<STEPS.length-1?'<b class="fs-line"></b>':"");
+  return `<button class="fs ${st}" onclick="${st==="now"?"flowSteps":"flowGo"}(${i})" ${i>FLOW.step+1&&i<5?"disabled":""}><i>${dot}</i><span>${s.label}</span></button>`+(i<STEPS.length-1?'<b class="fs-line"></b>':"");
  }).join("");
 }
 function hintText(){

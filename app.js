@@ -2076,11 +2076,19 @@ function rebuild(){
 }
 
 // ───── 案件データの保存・読込 (JSON / AES暗号化対応) ─────
+// 図面・地図の画像も案件ファイルに入れる（PCで作った案件をスマホで開いても同じ画面になるように）
+function _texURL(tex){
+ const im=tex&&tex.image,w=im&&(im.naturalWidth||im.width),h=im&&(im.naturalHeight||im.height);if(!w||!h)return null;
+ try{const k=Math.min(1,2400/Math.max(w,h)),cv=document.createElement("canvas");cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+  const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.85);}catch(e){return null;}
+}
+function _texFrom(url,cb){const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.anisotropy=4;t.needsUpdate=true;cb(t);};im.onerror=()=>toast("図面の画像を開けませんでした","err");im.src=url;}
 function saveProjectJSON(){
  const saveState=JSON.parse(JSON.stringify(U,(k,v)=>(k==="tex"||k==="raw"||k==="ents"||k==="_warn"||k==="_stats"||k==="_dimDist"||k==="_exporting"||k==="_titleMin"||k==="_acc"||k==="_hudMin"||k==="_pileCount"||k==="_pileNote"||k==="_crop"||k==="_mEdit"||k==="_snapHit"||k==="_toolsMin"||k==="_layersOpen"||k==="_cobjGroup"||k==="_roadClear"||k==="_roadRemain"||k==="sel"||k==="polyInput"||k==="calib"||k==="gsiStatus")?(k==="ents"?null:(k==="_warn"?undefined:null)):v));
  // 互換のためのメタ情報（将来バージョンで古いデータを安全に開くための目印）
  saveState._meta={app:"BimGen",appVer:APP_VER,schema:2,savedAt:new Date().toISOString()};
- const jsonStr=JSON.stringify(saveState,null,2);
+ saveState._img={under:_texURL(U.under.tex),photo:_texURL(U.photo.tex),dxf:(U.dxf&&U.dxf.ents)||null};
+ const jsonStr=JSON.stringify(saveState);
  const dateStr=new Date().toISOString().slice(0,10).replace(/-/g,"");
  const baseName=`${U.p.name||"volume"}_${dateStr}`;
  // パスワード設定の確認
@@ -2129,9 +2137,20 @@ function loadProjectJSON(file){
    }
    // ─── 以下は共通の展開処理 ───
    const cuTex=U.under.tex,cuRaw=U.under.raw,cuPages=U.under.pages,cuPage=U.under.page,cpTex=U.photo.tex;
+   const img=parsed._img,sameCase=!img&&(parsed.p||{}).name===U.p.name;delete parsed._img;   // 画像の無い旧ファイルは、同じ案件のときだけ画面の図面を残す
    Object.assign(U,parsed);
    delete U._meta;  // メタ情報はUに混ぜない
    U.under.tex=cuTex;U.under.raw=cuRaw;U.under.pages=cuPages;U.under.page=cuPage;U.photo.tex=cpTex;
+   if(!sameCase){
+    if(cuTex)cuTex.dispose();if(cpTex)cpTex.dispose();
+    U.under.tex=null;U.under.raw=null;U.under.pages=1;U.under.page=1;U.photo.tex=null;_underOrig=null;
+    if(img){
+     if(img.dxf&&U.dxf)U.dxf.ents=img.dxf;
+     const u=U.under,p=U.photo,done=()=>{rebuild();renderPanel();if(window.flowRefresh)flowRefresh();};
+     if(img.under){if(typeof FLOW!=="undefined")FLOW.cal.done=true;_texFrom(img.under,t=>{if(U.under!==u)return t.dispose();u.tex=t;done();});}
+     if(img.photo)_texFrom(img.photo,t=>{if(U.photo!==p)return t.dispose();p.tex=t;done();});
+    }
+   }
    if(!U.road)U.road={w:8,side:"none"};
    if(U.road.dx==null)U.road.dx=0; if(U.road.dz==null)U.road.dz=0; if(U.road.ry==null)U.road.ry=0;
    if(U.road.walkDz==null)U.road.walkDz=0; if(U.road.walkW==null)U.road.walkW=1.6;
