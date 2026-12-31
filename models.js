@@ -378,6 +378,37 @@ window.facadeFaces=(g,pts,faces,o)=>{
 };
 window.defaultFaces=(b,norms)=>{const apt=String(U.p.use||"").startsWith("共同住宅"),glass=U.p.use==="事務所"||U.p.use==="店舗";
  return norms.map(f=>f.nz>.6?(apt?"balcony":glass?"curtain":"window"):f.nz<-.6?(apt?"corridor":"window"):"wall");};
+/* ───────── 小物：詰所・ゲート・警備員・杭打機（寸法は一覧の値、形は見た目用の目安） ───────── */
+function buildHut(cg,c,sz,ctx,K){
+ const {w,d}=ctx,h=nv(sz.h,2.8),Wl=K.mat(0xEEF1F4),Rf=K.mat(0x4C6A92),Gl=K.mat(0x3A587A),Dk=K.mat(0x4E5966),Dr=K.mat(0xC9D2DC);
+ K.box(cg,w,.18,d,0,.09,0,Dk);K.box(cg,w-.1,h-.45,d-.1,0,.18+(h-.45)/2,0,Wl);K.box(cg,w+.3,.16,d+.4,0,h-.16,0,Rf);
+ [-1,0,1].forEach(k=>K.box(cg,.06,h-.45,.05,k*w*.33,.18+(h-.45)/2,d/2-.03,Dr));
+ K.box(cg,.85,1.9,.06,-w*.33+.6,1.13,d/2-.02,Dk);[.05,.36].forEach(x=>K.box(cg,w*.24,.85,.06,w*x,1.6,d/2-.02,Gl));K.box(cg,w*.5,.8,.06,0,1.6,-d/2+.02,Gl);
+ K.box(cg,1.1,.18,.7,-w*.33+.6,.09,d/2+.35,Dk);return "own";
+}
+function buildGate(cg,c,sz,ctx,K){
+ const {w}=ctx,h=nv(sz.h,3),St=K.mat(0x7A8592),Pn=K.mat(0xE4E8ED),Yl=K.mat(0xE8B820);
+ [-1,1].forEach(s=>K.box(cg,.22,h+.25,.22,s*(w/2-.11),(h+.25)/2,0,St));K.box(cg,w,.18,.22,0,h+.16,0,St);
+ const n=4,pw=w*.2/n;[-1,1].forEach(s=>{for(let i=0;i<n;i++){const p=K.box(cg,pw*1.5,h-.35,.05,s*(w/2-.3-pw*(i+.5)),h/2,0,Pn);p.rotation.y=(i%2?1:-1)*.75;}});
+ K.box(cg,w*.42,.12,.05,0,h+.16,.13,Yl);return "own";
+}
+function buildGuard(cg,c,sz,ctx,K){
+ const Nv=K.mat(0x27406B),Vs=K.mat(0xF0C420),Sk=K.mat(0xE6BE9C),Wh=K.mat(0xF5F6F8),Rd=K.mat(0xD9382E);
+ [-.1,.1].forEach(x=>K.cyl(cg,.075,.085,.82,10,x,.41,0,Nv));K.box(cg,.4,.58,.24,0,1.1,0,Nv);K.box(cg,.42,.42,.26,0,1.14,0,Vs);
+ K.rod(cg,V(-.24,1.34,0),V(-.3,.86,.05),.1,Nv,true);K.rod(cg,V(.24,1.34,0),V(.42,1.05,.3),.1,Nv,true);K.rod(cg,V(.42,1.05,.3),V(.5,1.5,.42),.05,Rd,true);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.13,14,10),Sk);hd.position.set(0,1.53,0);hd.castShadow=true;cg.add(hd);
+ const hm=new THREE.Mesh(new THREE.SphereGeometry(.16,14,8,0,Math.PI*2,0,Math.PI/2),Wh);hm.position.set(0,1.55,0);hm.castShadow=true;cg.add(hm);K.cyl(cg,.19,.19,.02,16,0,1.56,.02,Wh);return "own";
+}
+function buildRig(cg,c,sz,ctx,K){
+ const {w,d}=ctx,h=nv(sz.h,18),Or=K.mat(ctx.warn?0xD64545:0xD9641E),Dk=K.mat(0x2B3038),Gy=K.mat(0x9AA5B2),Gl=K.mat(0x2F4660),St=K.mat(0x6E7884),r=.45;
+ [-1,1].forEach(s=>{const x=s*(w/2-.4);K.box(cg,.75,r*1.7,d*.72,x,r,d*.08,Dk);[-1,1].forEach(t=>K.cyl(cg,r*.85,r*.85,.75,16,x,r,d*.08+t*d*.36,Dk,"x"));});
+ K.cyl(cg,.95,.95,.3,24,0,1.05,d*.08,St);K.box(cg,w*.72,1.5,d*.5,0,1.95,d*.17,Or);K.box(cg,w*.7,1.1,.7,0,1.85,d*.46,Dk);
+ K.box(cg,1.05,1.7,1.5,-w*.36+.3,2.1,-d*.2,Or);K.box(cg,.9,.9,.05,-w*.36+.3,2.45,-d*.2-.77,Gl);
+ const z=-d/2+.45,m=new THREE.Group();m.position.set(0,.5,z);m.rotation.x=-Math.PI/2;cg.add(m);K.lattice(m,h-.7,.75,.75,Gy,Gy,1.3,1);
+ [-1,1].forEach(s=>K.rod(cg,V(s*.7,2.6,d*.05),V(s*.3,h*.55,z+.35),.16,St,true));K.box(cg,1.1,.5,.9,0,h-.05,z-.1,Dk);
+ K.box(cg,1.0,.9,.7,0,h*.62,z-.7,Or);K.cyl(cg,.16,.16,h*.62,12,0,h*.31,z-.72,St);
+ for(let y=.4;y<h*.45;y+=.5){const f=K.cyl(cg,.55,.55,.06,18,0,y,z-.72,Dk);f.rotation.z=.16;}return "own";
+}
 window.cobjModel=(cg,c,sz,ctx)=>{
  try{
   if(!c||!sz||typeof THREE==="undefined")return false;
@@ -387,6 +418,10 @@ window.cobjModel=(cg,c,sz,ctx)=>{
   if(c.type==="towercrane")return buildTower(cg,c,sz,ctx,K);
   if(c.type==="backhoe")return buildBackhoe(cg,c,sz,ctx,K);
   if(c.type==="asagao")return buildAsagao(cg,c,sz,ctx,K);
+  if(c.type==="guard")return buildGuard(cg,c,sz,ctx,K);
+  if(c.type==="found")return buildRig(cg,c,sz,ctx,K);
+  if(c.type==="temp"&&c.size==="hut")return buildHut(cg,c,sz,ctx,K);
+  if(c.type==="temp"&&c.size==="gate")return buildGate(cg,c,sz,ctx,K);
  }catch(e){console.warn("[models] fallback",c&&c.type,e);while(cg.children.length)cg.remove(cg.children[0]);}
  return false;
 };

@@ -7,12 +7,12 @@
 //   ・SW更新時は skipWaiting + clients.claim で即時有効化
 //       → index.html 側の controllerchange で1回だけ自動リロード
 // ───────────────────────────────────────────────
-const VERSION = "v75";                 // ★更新時はここだけ上げる
+const VERSION = "v76";                 // ★更新時はここだけ上げる
 const CACHE   = "vp-" + VERSION;
 
 // アプリ本体（毎回ネットワーク優先で取りに行く）
 const APP_SHELL = [
-  "./", "./index.html", "./style.css", "./models.js", "./app.js", "./flow.js", "./pages.js", "./sheet.js", "./tutorial.js",
+  "./", "./index.html", "./style.css", "./models.js", "./app.js", "./flow.js", "./pages.js", "./sandbox.js", "./minis.webp", "./sheet.js", "./tutorial.js",
   "./vendor_dxf-parser.js", "./manifest.json", "./tutorial-plan.pdf"
 ];
 // CDN（キャッシュ優先・バージョン固定で変わらない）

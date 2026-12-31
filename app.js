@@ -133,7 +133,7 @@ const COBJ_TYPES={
    {key:"plate",label:"敷鉄板",w:1.5,d:6.0,h:0.05},
    {key:"asagao",label:"朝顔(落下防止)",w:8.0,d:1.8,h:0.2},
  ]},
- towercrane:{label:"タワークレーン（追加）",color:0xF2A33C,sizes:[
+ towercrane:{label:"タワークレーン",color:0xF2A33C,sizes:[
    {key:"JCL015",label:"JCL015Ⅱ",w:2.5,d:2.5,h:14.3},
    {key:"JCL015_H",label:"北川 JCL015Ⅱ 高自立（自立ポール）",w:2.2,d:2.2,h:25.5},
    {key:"JCL021",label:"JCL021C・Ⅱ",w:2.8,d:2.8,h:14.4},
@@ -2055,7 +2055,7 @@ function rebuild(){
   if(target&&target.visible!==false){
    try{
     target.updateWorldMatrix&&target.updateWorldMatrix(true,true);
-    const box3=new THREE.Box3().setFromObject(target);
+    const box3=new THREE.Box3();if(!(typeof flowBox==="function"&&flowBox()))box3.setFromObject(target); /* サンドボックスでは枠線なし（影と丸いつまみで分かる） */
     if(!box3.isEmpty()){
      const helper=new THREE.Box3Helper(box3,0x4B82FF);
      helper.material.transparent=true;helper.material.opacity=.92;helper.material.depthTest=false;helper.renderOrder=90;g.add(helper);
@@ -2843,17 +2843,20 @@ function v4PhaseSceneTransition(next){
 }
 window.v4PhaseSceneTransition=v4PhaseSceneTransition;
 window.setMode=(m)=>v4PhaseSceneTransition(m);
+/* 施工オブジェクト1個分のデータ（従来の画面・サンドボックス共通） */
+function newCO(type,size,x,z){
+ const t=COBJ_TYPES[type],sz=cobjSize(type,size)||t.sizes[0],hd=U.snap!==false?nearestRoadHeading(x,z):null;
+ const o={type,size:sz.key,x:+(+x).toFixed(2),z:+(+z).toFixed(2),w:sz.w,d:sz.d,h:sz.h,ry:hd!=null?hd:0,phase:type==="pileaux"?"pile":U.tw.mode};
+ if(type==="rough")Object.assign(o,{boomPct:55,boomAngle:42,boomRy:0,outPct:70});
+ if(type==="pump")Object.assign(o,{boomPct:62,boomAngle:48,boomRy:0,outPct:85});
+ if(type==="towercrane"){const s=craneSpec(sz.key)||{};Object.assign(o,{jibRy:0,jibAng:30,ry:0,h:s.selfH||sz.h});}
+ if(type==="lsev")o.carPct=45;
+ if(type==="asagao"){const fl=Math.max(1,Math.round(posv(U.p.floors,10))),fh=posv(U.p.height,30)/fl;o.elev=+Math.min(10,Math.max(3,fh*2)).toFixed(1);o.ang=20;delete o.phase;} /* 1段目の目安：2階床付近（地上10m以内） */
+ return o;
+}
 window.addCO=(type)=>{if(type==="pileaux"&&U.tw.mode!=="pile"){U.tw.mode="pile";U.tw.step=1;renderBar();}if(U.tw.mode==="plan"&&type!=="obstacle"){toast("完成フェーズでは仮設物を配置しません。工程を施工中へ戻してください","err");return;}snapshot();const t=COBJ_TYPES[type]||COBJ_TYPES.truck;
- const preferred={rough:"25t",pump:"m4t",mixer:"8t",truck:"4t"}[type];
- const sz=(preferred&&cobjSize(type,preferred))||t.sizes[0];
- const a=placementAnchor(5),nx0=a.x,nz0=a.z;const hd=(U.snap!==false)?nearestRoadHeading(nx0,nz0):null;
- const obj={type,size:sz.key,x:nx0,z:nz0,w:sz.w,d:sz.d,h:sz.h,ry:hd!=null?hd:0,phase:type==="pileaux"?"pile":U.tw.mode};
- if(type==="rough"){obj.boomPct=55;obj.boomAngle=42;obj.boomRy=0;obj.outPct=70;}
- if(type==="pump"){obj.boomPct=62;obj.boomAngle=48;obj.boomRy=0;obj.outPct=85;}
- if(type==="towercrane")obj.jibRy=0;
- if(type==="lsev")obj.carPct=45;
- if(type==="asagao"){const fl=Math.max(1,Math.round(posv(U.p.floors,10))),fh=posv(U.p.height,30)/fl;obj.elev=+Math.min(10,Math.max(3,fh*2)).toFixed(1);obj.ang=20;} /* 1段目の目安：2階床付近（地上10m以内） */
- U.cobj.push(obj);U.sel="co:"+(U.cobj.length-1);rebuild();renderPanel();focusSelectionCamera(U.sel,{duration:220});};
+ const preferred={rough:"25t",pump:"m4t",mixer:"8t",truck:"4t"}[type],a=placementAnchor(5);
+ U.cobj.push(newCO(type,preferred||t.sizes[0].key,a.x,a.z));U.sel="co:"+(U.cobj.length-1);rebuild();renderPanel();focusSelectionCamera(U.sel,{duration:220});};
 window.addTowerCrane=(model="JCL015_H")=>{snapshot();const t=COBJ_TYPES.towercrane,sz=t.sizes.find(s=>s.key===model)||t.sizes[0],spec=craneSpec(sz.key);
  const i=(U.cobj||[]).filter(c=>c.type==="towercrane").length,a=placementAnchor(2);
  const bx=U.site.active===false?a.x:numv(U.tw.craneX,0),bz=U.site.active===false?a.z:numv(U.tw.craneZ,0);
@@ -4033,10 +4036,11 @@ const REAL_DEMO={
  nbs:[{x:15.5,z:2,w:14,d:13,h:36,ry:0},{x:-16.5,z:2,w:14,d:13,h:27,ry:0}],
  tw:{mode:"build",step:10,fenceShape:"poly",fencePts:[{x:-8.1,z:8.4},{x:-1.84,z:8.42},{x:7.5,z:8.4},{x:7.8,z:-4.4},{x:2.6,z:-5},{x:2.4,z:-5},{x:-5.4,z:-5.4},{x:-8.2,z:-5.6}],fenceGateSeg:1,
     pitDepth:4,retainMargin:1,pilePitch:4,pileDia:1,pileLen:39,oldPiles:false,oldPitch:4,oldRot:0,oldExtend:2,oldDx:0,oldDz:0,steelPitch:7,
-    crane:true,craneModel:"JCL015_H",craneHeight:0,craneX:-6,craneZ:7,craneJib:15,craneRot:270,radius:true,
+    crane:false,craneModel:"JCL015_H",craneHeight:0,craneX:-6,craneZ:7,craneJib:15,craneRot:270,radius:true,
     ev:false,evX:3.1,evZ:8.1,evRy:0,fence:true,fenceH:3,fenceGate:"front",fenceAll:false,fenceDx:0,fenceDz:0,fenceRy:0,fenceW:0,fenceD:0,
     scaffold:true,poles:false,person:false,mixer:false,mixX:-12,mixZ:16.8,mixRy:0,rough:false,rufX:14,rufZ:-2,rufRy:0},
  cobj:[
+   {type:"towercrane",size:"JCL015_H",x:-6,z:7,w:2.2,d:2.2,h:40,ry:0,jibRy:290,jibAng:35,phase:"build"},
    {type:"mixer",size:"8t",x:-4.8,z:13.6,ry:90,phase:"build"},
    {type:"pump",size:"m4t",x:3.7,z:13.5,ry:270,phase:"build"},
    {type:"guard",size:"std",x:-10,z:10,ry:0,phase:"build"},
@@ -4186,6 +4190,7 @@ window.openStart=()=>{
    <button class="v4-entry new" onclick="v4NewProject()"><b>自分の案件を<br>3Dで立ち上げる。</b><small>住所と図面（PDF・写真）があれば始められます</small><i>案件をつくる <strong>→</strong></i></button>
   </div>
   <div class="v4-quick">${d?`<button onclick="restoreDraft()"><b>前回の続きから</b><small>${_esc(d.name||"（案件名未入力）")}</small></button>`:""}
+   <button onclick="openSandbox()"><b>サンドボックスで試す</b><small>重機のミニチュアを自由に置く</small></button>
    <button onclick="document.getElementById('json-file').click();closeStart()"><b>保存したファイルを開く</b><small>.json／.bsjson</small></button></div>
   <details class="v4-more">
    <summary>サンプルから始める <b>＋</b></summary>

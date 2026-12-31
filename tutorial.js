@@ -10,7 +10,7 @@ const G=[ // flow=対応する本番のステップ番号
  {flow:2,t:"図面を読み込む",p:"配置図のPDFや、スマホで撮った紙の図面を下に敷きます。ここではサンプル図面を使います。",hint:"「サンプル図面を読み込む」を押してください"},
  {flow:4,t:"建物の角をなぞる",p:"図面の上の青い点を 1 → 4 の順に押してください。形が閉じると、建物が立ち上がります。",hint:()=>"青い点 "+(T.n+1)+" を押してください"},
  {flow:5,t:"タワークレーンを置く",p:"12階建てが立ち上がりました。次は仮設です。青い点を押すと、自立ポール型のタワークレーンが建ちます。",hint:"青い点「TC」を押してください"},
- {flow:6,t:"計画が形になりました",p:"仮囲い・足場・生コン車・ポンプ車・朝顔まで置いた状態です。工程を切り替えて、判定を見てみてください。",hint:"ドラッグで動かして、いろいろな角度から見られます"},
+ {flow:6,t:"計画が形になりました",p:"仮囲い・足場・生コン車・ポンプ車・朝顔まで置いた状態です。この先は自由に動かせます。",hint:"ドラッグで動かして、いろいろな角度から見られます"},
 ];
 const corners=()=>{const b=REAL_DEMO.blocks[0],w=b.w/2,d=b.d/2;return [[-w,-d],[w,-d],[w,d],[-w,d]].map(p=>({x:b.dx+p[0],z:b.dz+p[1]}));};
 function points(){
@@ -36,7 +36,7 @@ function go(i){
  if(i===0){U.layers.under=false;flowBird({instant:true});}
  if(i===1){U.layers.site=false;rebuild();flowTopView({x:0,z:0,w:34});}
  if(i===2){U.layers.under=true;U.layers.site=false;rebuild();flowTopView({x:-.8,z:1.5,w:26});}
- if(i===3){U.layers.under=false;U.layers.site=true;U.tw.mode="build";U.tw.step=10;U.tw.crane=false;rebuild();flowBird({duration:900});}
+ if(i===3){U.layers.under=false;U.layers.site=true;U.tw.mode="build";U.tw.step=10;U.cobj=[];rebuild();flowBird({duration:900});}
  if(i===4){const c=JSON.stringify(ctrl.theta);loadRealDemoState(false);ctrl.theta=JSON.parse(c);rebuild();flowBird({duration:900});}
  FLOW.step=G[i].flow;FLOW.ckf="todo";flowShow();
 }
@@ -51,17 +51,17 @@ async function loadPlan(){
  finally{T.busy=false;if(FLOW.guide)flowShow();}
 }
 window.tutHit=(k)=>{
- if(T.i===3){U.tw.crane=true;U.tw.craneModel=REAL_DEMO.tw.craneModel;U.tw.craneX=REAL_DEMO.tw.craneX;U.tw.craneZ=REAL_DEMO.tw.craneZ;T.i=3.5;rebuild();flowShow();setTimeout(()=>{if(FLOW.guide)go(4);},1500);return;}
+ if(T.i===3){U.cobj=[JSON.parse(JSON.stringify(REAL_DEMO.cobj.find(c=>c.type==="towercrane")))];T.i=3.5;rebuild();flowShow();setTimeout(()=>{if(FLOW.guide)go(4);},1500);return;}
  if(T.i!==2||k!==T.n)return;
  T.n++;flowShow();
  if(T.n===4)setTimeout(()=>{if(!FLOW.guide||T.i!==2)return;U.blocks=JSON.parse(JSON.stringify(REAL_DEMO.blocks));go(3);},450);
 };
 window.tutNext=()=>{if(T.i===0)go(1);else if(T.i===1)loadPlan();};
-window.tutEnd=()=>{
+window.tutEnd=(step)=>{
  FLOW.guide=null;layer();document.body.classList.remove("flow-guide");
  if(T.i!==4)loadRealDemoState(false);
  if(typeof saveDraft==="function")saveDraft();
- FLOW.sub={};flowStart(6);
+ FLOW.sub={};flowStart(step==null?6:step);
 };
 window.startTutorial=()=>{
  loadRealDemoState(true);U.under.show=false;closeStart();
@@ -78,7 +78,7 @@ window.startTutorial=()=>{
    if(i===2)body=`<ol class="fp-steps">${[1,2,3,4].map((n,k)=>`<li class="${k<T.n?"done":k===T.n?"now":"next"}"><i>${k<T.n?"✓":n}</i><span>角 ${n}</span></li>`).join("")}</ol>`;
    if(i===4){const c=collectChecks(),n=l=>c.filter(x=>x.lv===l).length;
     body=phaseHtml("工程")+`<div class="ck-sum">${[["ng","要検討"],["warn","注意"],["ok","OK"]].map(([k,l])=>`<div class="ck-chip ${k} on"><b>${n(k)}</b><span>${l}</span></div>`).join("")}</div>`;
-    act=`<button class="fp-primary" onclick="tutEnd()">自由に触ってみる →<small>判定の中身・重機の操作・検討シートへ</small></button><button class="fp-secondary" onclick="tutEnd();v4NewProject()">自分の案件で始める</button>`;}
+    act=`<button class="fp-primary" onclick="tutEnd(5)">自由に置いてみる →<small>重機や仮設のミニチュアを、好きな所へ</small></button><button class="fp-secondary" onclick="tutEnd(6)">判定と検討シートを見る</button><button class="fp-link" onclick="tutEnd();v4NewProject()">自分の案件で始める</button>`;}
    return `${bar}<div class="fp-head"><small>体験 ${i+1} / ${G.length}</small><h1>${g.t}</h1><p>${g.p}</p></div>${body}${err}<div class="fp-grow"></div><div class="fp-actions">${act}${i<4?'<button class="fp-link" onclick="tutEnd()">とばして完成形を見る</button>':""}</div>`;
   }};
  flowStart(0);{const p=document.getElementById("flowpanel");if(p&&innerWidth<=820)p.style.setProperty("--fsh",Math.round(Math.max(innerHeight*.5,400))+"px");}go(0);requestAnimationFrame(loop);
