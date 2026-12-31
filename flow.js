@@ -159,6 +159,8 @@ function fitUnder(k){
 }
 
 /* ───────── 3D画面のクリック（app.js の pointerdown から最初に呼ばれる） ───────── */
+// 仮設・検討のステップでは、建物・敷地・道路・隣の建物は動かさない（動かすのは「5 なぞる」）
+window.flowBaseLock=(k)=>FLOW.on&&FLOW.step>=5&&(["site","under","photo","dxf","road","roadwalk","roadside","demo","poles"].includes(k)||/^(blk|nb|rd):/.test(k));
 window.flowPointer=(e)=>{
  if(!FLOW.on)return false;
  if(FLOW.guide)return FLOW.guide.swallow();

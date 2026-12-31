@@ -476,6 +476,7 @@ function _tempDragKey(k){
 function dragCandidates(){const small=["crane","ev","mixer","rough","poles","demo","road","roadwalk","roadside","fence"];const out=[],tempOnly=(UI_PREF.editScope==="temp");
  for(const[k,o]of Object.entries(dragMap)){
   if(tempOnly&&!_tempDragKey(k))continue;
+  if(window.flowBaseLock&&flowBaseLock(k))continue;
   if(small.includes(k)||k.startsWith("nb:")||k.startsWith("blk:")||k.startsWith("co:")||k.startsWith("sub:")||k.startsWith("an:")||k.startsWith("fpt:")||k.startsWith("spt:")||k.startsWith("bpt:")||k.startsWith("rd:")||k.startsWith("rpt:"))out.push(o);
   else if(!tempOnly&&(k==="site"||k==="under"||k==="photo"||k==="dxf")&&U.moveLayers&&!((k==="under"||k==="photo")&&U[k].lock))out.push(o);}
  return out;}
