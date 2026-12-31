@@ -37,7 +37,7 @@ window.pgAutoRefresh=()=>{const el=document.getElementById("pg-auto");if(el)el.i
 /* ───────── 1 案件：面積・法規 ───────── */
 function autoChips(){
  const siteA=posv(U.p.siteArea,0)||siteArea(),tA=posv(U.p.tArea,0),bA=posv(U.p.bldgArea,0),prA=posv(U.p.privArea,0),un=Math.round(posv(U.p.units,0));
- const far=siteA>0&&tA>0?tA/siteA*100:null,bcr=siteA>0&&bA>0?bA/siteA*100:null,eff=tA>0&&prA>0?prA/tA*100:null,per=un>0&&prA>0?prA/un:null;
+ const far=siteA>0&&farBase()>0?farBase()/siteA*100:null,bcr=siteA>0&&bA>0?bA/siteA*100:null,eff=tA>0&&prA>0?prA/tA*100:null,per=un>0&&prA>0?prA/un:null;
  const bl=posv(U.p.bcrLimit,0),fl=posv(U.p.farLimit,0);
  const chip=(l,v,u,bad)=>`<div class="pg-chip${bad?" ng":""}"><small>${l}</small><b class="mono">${v==null?"—":v.toFixed(u==="%"&&v<100?1:0)}<em>${v==null?"":u}</em></b></div>`;
  return chip("容積率",far,"%",fl>0&&far>fl)+chip("建蔽率",bcr,"%",bl>0&&bcr>bl)+chip("専有率",eff,"%")+chip("戸あたり",per,"㎡");
@@ -48,8 +48,9 @@ function pageCaseArea(){
   `<div class="pg-chips" id="pg-auto">${autoChips()}</div>`+
   sec("ca-area","面積",
    g2(num("敷地面積",U.p.siteArea,"v=>pgCase('siteArea',v)",siteAuto>0?`自動 ${siteAuto.toFixed(1)}`:"","㎡"),num("建築面積",U.p.bldgArea,"v=>pgCase('bldgArea',v)","空欄＝1階相当","㎡"))+
-   g2(num("延床面積",U.p.tArea,"v=>pgCase('tArea',v)","","㎡"),num("施工床面積",U.p.consArea,"v=>pgCase('consArea',v)","容積対象外を含む","㎡"))+
-   g2(num("専有面積",U.p.privArea,"v=>pgCase('privArea',v)","分譲・賃貸の専有計","㎡"),num("戸数・室数",U.p.units,"v=>pgCase('units',v)","","戸"))
+   g2(num("延床面積",U.p.tArea,"v=>pgCase('tArea',v)","","㎡"),num("容積対象面積",U.p.farArea,"v=>pgCase('farArea',v)","空欄＝延床で計算","㎡"))+
+   g2(num("施工床面積",U.p.consArea,"v=>pgCase('consArea',v)","容積対象外を含む","㎡"),num("専有面積",U.p.privArea,"v=>pgCase('privArea',v)","","㎡"))+
+   g2(num("戸数・室数",U.p.units,"v=>pgCase('units',v)","","戸"))
   ,true)+
   sec("ca-law","高さ・建蔽率・容積率の限度",
    g2(num("建物高さ",U.p.height,"v=>{U.p.height=v;rebuildThrottled();}","","m"),num("階数",U.p.floors,"v=>{U.p.floors=v;rebuildThrottled();}","","階"))+
@@ -133,13 +134,20 @@ function pageBldg(){
   return card(`<input class="pg-title" value="${E(b.label||"ブロック")}" ${stop} oninput="SB(${b.id},'label',this.value)"><small>${poly?`多角形 ${b.poly.length}点`:"矩形"}・1層 ${area.toFixed(1)}㎡</small>`,
    `<div ${stop}>`+g2(num("開始階",b.f1,`v=>SB(${b.id},'f1',v)`,"","階"),num("終了階",b.f2,`v=>SB(${b.id},'f2',v)`,"","階"))+
    (poly?"":g2(num("間口",b.w,`v=>SB(${b.id},'w',v)`,"","m"),num("奥行",b.d,`v=>SB(${b.id},'d',v)`,"","m")))+
-   (on?sl("位置 左右",nv(b.dx,0),-30,30,.5," m",`v=>SB(${b.id},'dx',v)`)+sl("位置 前後",nv(b.dz,0),-30,30,.5," m",`v=>SB(${b.id},'dz',v)`)+sl("回転",nv(b.ry,0),0,359,1,"°",`v=>SB(${b.id},'ry',v)`):`<button class="pg-more" onclick="pgSelBlk(${bi})">位置・回転を調整 ▾</button>`)+`</div>`,
+   (on?faceHtml(b,bi)+sl("位置 左右",nv(b.dx,0),-30,30,.5," m",`v=>SB(${b.id},'dx',v)`)+sl("位置 前後",nv(b.dz,0),-30,30,.5," m",`v=>SB(${b.id},'dz',v)`)+sl("回転",nv(b.ry,0),0,359,1,"°",`v=>SB(${b.id},'ry',v)`):`<button class="pg-more" onclick="pgSelBlk(${bi})">外壁の面・位置・回転 ▾</button>`)+`</div>`,
    {on,click:`pgSelBlk(${bi})`,del:`delB(${b.id});${RF}`});}).join("");
  return {t:"建物（ブロック）",l:"階ごとに形が変わる建物は、ブロックを分けて「開始階〜終了階」を入れます。3Dで建物をドラッグして移動もできます。",html:
   (bs.length?`<div class="pg-list">${cards}</div>`:note("建物がまだありません。","warn"))+
   g2(btn("＋ 四角いブロックを追加","addB();"+RF),btn("形をなぞって追加","flowSub('main');flowTrace('block')"))+
-  note("外壁の面ごとの設定（バルコニー面・壁面など）は今後追加予定です。")};
+  note("3Dで建物をダブルクリックしても、その面の設定が開きます。")};
 }
+// 外壁の面ごとの種類。最初は用途から自動、1面でも変えると block.faces に保存する
+const DIR=f=>["東","南東","南","南西","西","北西","北","北東"][Math.round(Math.atan2(f.nz,f.nx)/(Math.PI/4)+8)%8];
+function faceHtml(b,bi){
+ const F=blockFaces(b),cur=Array.isArray(b.faces)?b.faces:defaultFaces(b,F);
+ return `<div class="pg-faces"><div class="pg-sub">外壁の面</div>${F.map((f,i)=>`<label class="${FLOW.face===i?"on":""}"><span>${DIR(f)}面${f.nz>.6?"（手前）":""}<small>${f.L.toFixed(1)}m</small></span><select onchange="pgFace(${bi},${i},this.value)">${FACE_KINDS.map(([k,l])=>`<option value="${k}" ${(Array.isArray(b.faces)?cur[f.i]:cur[i])===k?"selected":""}>${l}</option>`).join("")}</select></label>`).join("")}${b.faces?btn("用途に合わせた初期設定に戻す",`pgFace(${bi},-1)`):""}</div>`;
+}
+window.pgFace=(bi,i,v)=>{const b=U.blocks[bi],F=blockFaces(b);snapshot();if(i<0)delete b.faces;else{const n=b.shape==="poly"?b.poly.length:4,a=Array.from({length:n},(_,k)=>"window"),df=defaultFaces(b,F);F.forEach((f,k)=>{a[f.i]=Array.isArray(b.faces)?b.faces[f.i]||"window":df[k];});a[F[i].i]=v;b.faces=a;}rebuild();renderFlow(true);};
 window.pgSelBlk=(bi)=>{U.sel="blk:"+bi;rebuild();renderFlow(true);};
 
 /* ───────── 5 なぞる：敷地・地形 ───────── */
@@ -279,7 +287,8 @@ function pageTools(){
   sec("tl-grid","グリッド・吸着",
    ck("グリッドを表示",!!(U.grid||{}).show,"v=>pgS('grid.show',v,true)")+((U.grid||{}).show?sl("グリッドの間隔",nv(U.grid.size,1),.5,10,.5," m","v=>S('grid.size',v)"):"")+
    ck("吸着（道路・敷鉄板に吸着、15°刻みで回転）",!!U.snap,"v=>{S('snap',v,false);}")
-  ,true)};
+  ,true)+
+  sec("tl-layer","表示する物",`<div class="pg-list">${LAYER_DEF.map(d=>ck(d[1],(U.layers||{})[d[0]]!==false,`v=>toggleLayer('${d[0]}',v)`)).join("")}</div>`,false)};
 }
 
 /* ───────── 7 検討：道路使用 ───────── */

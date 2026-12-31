@@ -1,4 +1,4 @@
-// BuildSight / ボリュームパース PWA service worker
+// BimGen PWA service worker
 // ───────────────────────────────────────────────
 //  キャッシュ戦略：
 //   ・アプリ本体（HTML/JS/CSS/manifest）= Network First
@@ -7,12 +7,12 @@
 //   ・SW更新時は skipWaiting + clients.claim で即時有効化
 //       → index.html 側の controllerchange で1回だけ自動リロード
 // ───────────────────────────────────────────────
-const VERSION = "v74";                 // ★更新時はここだけ上げる
+const VERSION = "v75";                 // ★更新時はここだけ上げる
 const CACHE   = "vp-" + VERSION;
 
 // アプリ本体（毎回ネットワーク優先で取りに行く）
 const APP_SHELL = [
-  "./", "./index.html", "./style.css", "./models.js", "./app.js", "./flow.js", "./pages.js",
+  "./", "./index.html", "./style.css", "./models.js", "./app.js", "./flow.js", "./pages.js", "./sheet.js", "./tutorial.js",
   "./vendor_dxf-parser.js", "./manifest.json", "./tutorial-plan.pdf"
 ];
 // CDN（キャッシュ優先・バージョン固定で変わらない）
@@ -35,7 +35,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k.startsWith("vp-") && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())  // 開いている全タブを即この新SWの管理下へ
   );
 });

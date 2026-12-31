@@ -354,6 +354,30 @@ function buildAsagao(cg,c,sz,ctx,K){
  }
  return "own";
 }
+/* ───────── 建物の外壁：面ごとの種類（block.faces）───────── */
+window.FACE_KINDS=[["balcony","バルコニー"],["corridor","外廊下"],["window","窓"],["curtain","ガラス張り"],["wall","壁（窓なし）"]];
+window.facadeFaces=(g,pts,faces,o)=>{
+ const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),UP=V(0,1,0),ONE=V(1,1,1),area=pts.reduce((s,p,i)=>{const q=pts[(i+1)%pts.length];return s+p.x*q.z-q.x*p.z;},0);
+ pts.forEach((a,i)=>{
+  const b=pts[(i+1)%pts.length],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),kind=faces[i]||"window";if(L<.6)return;
+  const ux=dx/L,uz=dz/L,s=area>0?1:-1,nx=uz*s,nz=-ux*s;Q.setFromAxisAngle(UP,-Math.atan2(dz,dx));
+  // at: [辺に沿った位置(中央=0), 高さ, 外壁からの出]
+  const put=(w,h,d,col,at,op)=>{if(!at.length||w<=0)return;const im=new THREE.InstancedMesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col,transparent:!!op,opacity:op||1}),at.length);
+   at.forEach((p,k)=>im.setMatrixAt(k,M.compose(V(o.ox+(a.x+b.x)/2+ux*p[0]+nx*p[2],o.y0+p[1],o.oz+(a.z+b.z)/2+uz*p[0]+nz*p[2]),Q,ONE)));im.castShadow=true;g.add(im);};
+  const fl=Array.from({length:o.nF},(_,k)=>k),up=fl.filter(k=>o.f1+k>1),bays=(p)=>{const n=Math.max(1,Math.floor((L-.6)/p));return Array.from({length:n},(_,k)=>(k+.5-n/2)*((L-.6)/n));},grid=(p,y,out,F)=>(F||fl).flatMap(k=>bays(p).map(x=>[x,k*o.fh+y,out]));
+  if(kind==="balcony"||kind==="corridor"){
+   const D=kind==="balcony"?1.5:1.35;
+   put(L*.98,.16,D,0xE2E5E9,up.map(k=>[0,k*o.fh,D/2]));
+   put(L*.98,1.1,.08,kind==="balcony"?0xF0F2F5:0xC6CDD5,up.map(k=>[0,k*o.fh+.6,D-.04]));
+   if(kind==="balcony"){put(L*.94,o.fh*.66,.06,0x3A587A,fl.map(k=>[0,k*o.fh+o.fh*.42,.04]));const n=Math.max(1,Math.round(L/6));put(.07,o.fh*.82,D-.1,0xD9DEE4,up.flatMap(k=>Array.from({length:n+1},(_,j)=>[(j/n-.5)*L*.97,k*o.fh+o.fh*.45,D/2])));}
+   else{put(.95,2.05,.06,0x5E4B3C,grid(5,1.1,.04));put(1.0,.9,.06,0x3A587A,grid(5,1.6,.04).map(p=>[p[0]+1.6,p[1],p[2]]));}
+  }else if(kind==="window")put(1.5,o.fh*.48,.06,0x3A587A,grid(2.5,o.fh*.55,.04));
+  else if(kind==="curtain"){put(L*.98,o.fh*.86,.06,0x4F7397,fl.map(k=>[0,k*o.fh+o.fh*.5,.04]));put(.07,o.fh*.9,.1,0xD3DAE2,grid(1.6,o.fh*.5,.08));}
+  else put(L*.98,.05,.03,0xB4BCC6,up.map(k=>[0,k*o.fh,.02]));
+ });
+};
+window.defaultFaces=(b,norms)=>{const apt=String(U.p.use||"").startsWith("共同住宅"),glass=U.p.use==="事務所"||U.p.use==="店舗";
+ return norms.map(f=>f.nz>.6?(apt?"balcony":glass?"curtain":"window"):f.nz<-.6?(apt?"corridor":"window"):"wall");};
 window.cobjModel=(cg,c,sz,ctx)=>{
  try{
   if(!c||!sz||typeof THREE==="undefined")return false;

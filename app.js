@@ -36,6 +36,7 @@ const U={
     tArea:600,                   // 延床面積 m²
     consArea:"",                 // 施工床面積 m²（容積対象外含む総施工面積）
     privArea:"",                 // 専有面積 m²（分譲・賃貸の専有合計）
+    farArea:"",                  // 容積対象面積 m²（空欄なら延床面積で計算）
     units:"",                    // 戸数・室数
     note:"",                     // その他・備考
     aiIncludeAddr:false},         // AIプロンプトに住所を含めるか（既定オフ・外部送信配慮）
@@ -973,7 +974,6 @@ function rebuild(){
  const buildLongspanEV=(parent,W,D,H,carY,warn=false)=>{
   const metal=L?new THREE.MeshBasicMaterial({color:0xffffff}):new THREE.MeshLambertMaterial({color:warn?0xD64545:0xAEB7C3});
   const dark=L?metal:new THREE.MeshLambertMaterial({color:0x3C4652});
-  const cageMat=L?metal:new THREE.MeshLambertMaterial({color:0xE5E9EE});
   const meshMat=L?metal:new THREE.MeshLambertMaterial({color:0x6F7E8F,transparent:true,opacity:.34,depthWrite:false});
   const add=(geo,x,y,z,ma=metal)=>{const m=new THREE.Mesh(geo,ma);m.position.set(x,y,z);m.castShadow=!L;parent.add(m);return m;};
   const mx=Math.max(.75,W*.34), mz=-D*.12, mastW=Math.max(.22,W*.09);
@@ -1220,7 +1220,8 @@ function rebuild(){
    }
    if(L){const ee=new THREE.LineSegments(new THREE.EdgesGeometry(eg,12),new THREE.LineBasicMaterial({color:0x16243d}));ee.position.set(ox,y0+0.12,oz);g.add(ee);}
    // ── 各階のファサード：スラブの縁（外側に薄く出る帯）＋光沢のあるガラス帯。矩形ブロックと同じ「階が読める」見た目に ──
-   if(!L && DET && nF>=1){
+   if(!L&&Array.isArray(b.faces)&&window.facadeFaces)facadeFaces(g,pts,b.faces,{nF,fh,y0:y0+.12,f1,ox,oz});
+   else if(!L && DET && nF>=1){
     const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length, cz=pts.reduce((s,p)=>s+p.z,0)/pts.length;
     const mkShape=(sc)=>{const sh=new THREE.Shape();pts.forEach((p,i)=>{const x=cx+(p.x-cx)*sc,z=cz+(p.z-cz)*sc;i?sh.lineTo(x,-z):sh.moveTo(x,-z);});sh.closePath();return sh;};
     const glassCol=isOff?0x7fa8d8:(U.p.use==="ホテル")?0x6a7f9c:(U.p.use==="病院・医療")?0x9fc0e0:0x33507a;
@@ -1288,7 +1289,8 @@ function rebuild(){
    lbox(.20,fh*.78,.20,0xAAB3BD, ew*.42,gl+fh*.39,D/2+.72);
    entDone=true;
   }
-  if(!L&&DET){const M=new THREE.Matrix4();
+  if(!L&&Array.isArray(b.faces)&&window.facadeFaces)facadeFaces(bg,[{x:-W/2,z:-D/2},{x:W/2,z:-D/2},{x:W/2,z:D/2},{x:-W/2,z:D/2}],b.faces,{nF,fh,y0:y0+.12,f1,ox:0,oz:0});
+  else if(!L&&DET){const M=new THREE.Matrix4();
    if(isApt){const mk=(geo,c,zz,yy,op)=>{const im=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:c,transparent:!!op,opacity:op||1}),nF);
      for(let i=0;i<nF;i++)im.setMatrixAt(i,M.makeTranslation(0,y0+i*fh+yy,zz));im.castShadow=true;bg.add(im);};
     mk(new THREE.BoxGeometry(W*.96,.16,1.4),0xe2e5e9,D/2+.72,fh+.05);
@@ -1370,7 +1372,6 @@ function rebuild(){
    m.rotation.x=-Math.PI/2 + sign*ang;
    m.position.set(sdx,(hgt/2),fromZ+sign*len/2*Math.cos(ang));
    g.add(m);
-   const lpts=[-( sw+40)/2,0,fromZ, (sw+40)/2,0,fromZ];
    const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.BufferAttribute(new Float32Array([sdx-(sw+40)/2,0.05,fromZ,sdx+(sw+40)/2,0.05,fromZ]),3));
    g.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xF2A33C})));
   };
@@ -1626,7 +1627,7 @@ function rebuild(){
    const slurry=L?baseMat:new THREE.MeshLambertMaterial({color:0x788268,transparent:true,opacity:.82});
    const addP=(geo,x,y,z,ma=steel)=>{const m=new THREE.Mesh(geo,ma);m.position.set(x,y,z);m.castShadow=!L;cg.add(m);return m;};
    if(["water10","slurry10","settle"].includes(c.size)){
-    const wall=.12, tankH=hgt, rim=.16;
+    const wall=.12, tankH=hgt;
     addP(new THREE.BoxGeometry(w,.18,d),0,.09,0,dark);
     addP(new THREE.BoxGeometry(wall,tankH,d),-w/2+wall/2,tankH/2,0);
     addP(new THREE.BoxGeometry(wall,tankH,d), w/2-wall/2,tankH/2,0);
@@ -2126,7 +2127,6 @@ function loadProjectJSON(file){
     parsed=wrapper;
    }
    // ─── 以下は共通の展開処理 ───
-   const _loadedMeta=parsed._meta||null;  // バージョン情報を退避
    const cuTex=U.under.tex,cuRaw=U.under.raw,cuPages=U.under.pages,cuPage=U.under.page,cpTex=U.photo.tex;
    Object.assign(U,parsed);
    delete U._meta;  // メタ情報はUに混ぜない
@@ -2162,7 +2162,6 @@ function loadProjectJSON(file){
    if(U.p.addr==null)U.p.addr="";
    U.sel=null;U._layersOpen=false;U._hudMin=true;U._titleMin=true;
    if(U.site&&U.site.active==null)U.site.active=true;
-   if(isTutorialFinishCandidate(U))cacheTutorialFinishState(U);
    // 詳細諸元フィールドの後方互換
    ["siteArea","bldgArea","consArea","privArea","units","note"].forEach(k=>{if(U.p[k]==null)U.p[k]="";});
    if(U.p.aiIncludeAddr==null)U.p.aiIncludeAddr=false;
@@ -2525,7 +2524,6 @@ function saveDraft(){
  if(!draftEnabled())return;
  try{const s=JSON.stringify(U,(k,v)=>_SNAP_SKIP(k)?undefined:v);
   localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),name:U.p.name||"",data:s}));
-  if(isTutorialFinishCandidate(U))localStorage.setItem(TUTORIAL_FINISH_KEY,s);
  }catch(e){/* 容量超過等は無視 */}
 }
 function scheduleDraft(){clearTimeout(_draftT);_draftT=setTimeout(saveDraft,2000);}
@@ -2534,37 +2532,6 @@ window.addEventListener("beforeunload",saveDraft);
 window.addEventListener("pagehide",saveDraft);                       // iOS/Android：タブ切替・閉じる
 document.addEventListener("visibilitychange",()=>{if(document.hidden)saveDraft();});
 function readDraft(){try{const j=localStorage.getItem(DRAFT_KEY);return j?JSON.parse(j):null;}catch(e){return null;}}
-const TUTORIAL_FINISH_KEY="bimgen_tutorial_finish_profile_v1";
-function isTutorialFinishCandidate(p){
- try{
-  return !!(p&&p.p&&p.site&&p.tw
-   &&Math.round(numv(p.p.floors,0))>=10
-   &&Array.isArray(p.site.poly)&&p.site.poly.length>=6
-   &&Array.isArray(p.nbs)&&p.nbs.length>=2
-   &&Array.isArray(p.cobj)&&p.cobj.some(x=>x&&x.type==="lsev")
-   &&p.cobj.some(x=>x&&x.type==="mixer")
-   &&p.cobj.some(x=>x&&x.type==="pump")
-   &&p.tw.crane===true&&p.tw.fence===true
-   &&Array.isArray(p.roads)&&p.roads.length>0);
- }catch(e){return false;}
-}
-function cacheTutorialFinishState(p){
- if(!isTutorialFinishCandidate(p))return false;
- try{
-  const s=JSON.stringify(p,(k,v)=>_SNAP_SKIP(k)?undefined:v);
-  localStorage.setItem(TUTORIAL_FINISH_KEY,s);return true;
- }catch(e){return false;}
-}
-function readTutorialFinishState(){
- try{
-  const own=localStorage.getItem(TUTORIAL_FINISH_KEY);
-  if(own){const p=JSON.parse(own);if(isTutorialFinishCandidate(p))return p;}
-  const d=readDraft();
-  if(d&&d.data){const p=JSON.parse(d.data);if(isTutorialFinishCandidate(p)){cacheTutorialFinishState(p);return p;}}
- }catch(e){}
- return null;
-}
-window.cacheTutorialFinishState=cacheTutorialFinishState;
 function applyState(p){
  const keep={ut:U.under.tex,ur:U.under.raw,up:U.under.pages,upg:U.under.page,pt:U.photo.tex,de:U.dxf.ents,dr:U.dxf.raw};
  Object.assign(U,p);
@@ -2580,9 +2547,6 @@ window.restoreDraft=()=>{
   toast("前回の続きを復元しました（"+new Date(d.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"）","ok");
  }catch(e){toast("下書きの復元に失敗しました","err");}
 };
-window.setDraftEnabled=(on)=>{try{if(on)localStorage.removeItem(DRAFT_OFF);else{localStorage.setItem(DRAFT_OFF,"1");localStorage.removeItem(DRAFT_KEY);}}catch(e){}
- toast(on?"自動退避をオンにしました":"自動退避をオフにし、下書きを削除しました");};
-window.clearDraft=()=>{try{localStorage.removeItem(DRAFT_KEY);}catch(e){}toast("下書きを削除しました");if(typeof openStart==="function")openStart();};
 document.addEventListener("keydown",(e)=>{
  const tg=e.target; const inField=tg&&(tg.tagName==="INPUT"||tg.tagName==="TEXTAREA"||tg.tagName==="SELECT");
  if(U.polyInput&&U.polyInput.on&&!inField){
@@ -2925,7 +2889,7 @@ function updateShoshiChips(){
  const box=$("#shoshi-auto"); if(!box)return;
  const siteA = posv(U.p.siteArea,0) || siteArea();
  const tA = posv(U.p.tArea,0), bA = posv(U.p.bldgArea,0), prA = posv(U.p.privArea,0), un = Math.round(posv(U.p.units,0));
- const farCalc = siteA>0 && tA>0 ? (tA/siteA*100) : null;
+ const farCalc = siteA>0 && farBase()>0 ? (farBase()/siteA*100) : null;
  const bcrCalc = siteA>0 && bA>0 ? (bA/siteA*100) : null;
  const effRate = tA>0 && prA>0 ? (prA/tA*100) : null;
  const perUnit = un>0 && prA>0 ? (prA/un) : null;
@@ -2981,7 +2945,7 @@ function renderPanel(){
   const bA = posv(U.p.bldgArea,0);
   const prA = posv(U.p.privArea,0);
   const un = Math.round(posv(U.p.units,0));
-  const farCalc = siteA>0 && tA>0 ? (tA/siteA*100) : null;       // 容積率
+  const farCalc = siteA>0 && farBase()>0 ? (farBase()/siteA*100) : null;       // 容積率
   const bcrCalc = siteA>0 && bA>0 ? (bA/siteA*100) : null;       // 建蔽率
   const effRate = tA>0 && prA>0 ? (prA/tA*100) : null;           // 専有率（レンタブル比）
   const perUnit = un>0 && prA>0 ? (prA/un) : null;               // 戸あたり専有面積
@@ -3460,7 +3424,7 @@ function collectChecks(){
  try{const r=roadworkCalc();
   out.push({cat:"道路使用",label:"縦列（ミキサー+ポンプ）",val:`必要${r.lineLen}m / 間口${r.front}m`,lv:r.fitFront===null?"na":(r.fitFront?"ok":"ng"),
     note:r.fitFront?"間口内に収まる":"間口に収まらない→分割搬入・横並び検討"});
-  out.push({cat:"道路使用",label:"残車道幅",val:`${r.remain}m（道路${r.roadW}m）`,lv:r.emgOK?"ok":(r.passOK?"warn":"ng"),
+  if(U.road.show!==false||!(U.roads||[]).length)out.push({cat:"道路使用",label:"残車道幅",val:`${r.remain}m（道路${r.roadW}m）`,lv:r.emgOK?"ok":(r.passOK?"warn":"ng"),
     note:r.emgOK?"緊急車両4m確保":(r.passOK?"すれ違い3m可・緊急車両4m未満":"3m未満→片側交互通行・道路使用許可要")});
  }catch(e){}
  // 1b) なぞった道路の残り幅（車両がある道路だけ）
@@ -3482,11 +3446,11 @@ function collectChecks(){
   const tFloor=posv(U.p.tArea,0)||st.floorArea;
   let bcArea=posv(U.p.bldgArea,0);
   if(!bcArea){U.blocks.forEach(b=>{if(Math.max(1,Math.round(posv(b.f1,1)))===1)bcArea+=posv(b.w,10)*posv(b.d,10);});}
-  if(site>0){const bcr=bcArea/site*100,far=tFloor/site*100;
+  if(site>0){const bcr=bcArea/site*100,far=farBase(tFloor)/site*100;
    const bl=posv(U.p.bcrLimit,0), fl=posv(U.p.farLimit,0);   // 任意の限度（緩和込み）。0なら目安判定
-   if(bl>0)out.push({cat:"法規",label:`建蔽率（限度${bl}%）`,val:`${bcr.toFixed(0)}%`,lv:bcr>bl?"ng":(bcr>bl-5?"warn":"ok"),note:bcr>bl?"限度超過→建築面積の見直し":(bcr>bl-5?"限度まで余裕5%未満":"限度内")});
+   if(bl>0)out.push({cat:"法規",label:`建蔽率（限度${bl}%）`,val:`${bcr.toFixed(1)}%`,lv:bcr>bl?"ng":(bcr>bl-5?"warn":"ok"),note:bcr>bl?"限度超過→建築面積の見直し":(bcr>bl-5?"限度まで余裕5%未満":"限度内")});
    else out.push({cat:"法規",label:"建蔽率",val:`${bcr.toFixed(0)}%`,lv:bcr>80?"ng":(bcr>60?"warn":"ok"),note:bcr>60?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内"});
-   if(fl>0)out.push({cat:"法規",label:`容積率（限度${fl}%）`,val:`${far.toFixed(0)}%`,lv:far>fl?"ng":(far>fl-20?"warn":"ok"),note:far>fl?"限度超過→延床の見直し":(far>fl-20?"限度まで余裕20%未満":"限度内")});
+   if(fl>0)out.push({cat:"法規",label:`容積率（限度${fl}%）`,val:`${far.toFixed(1)}%`,lv:far>fl?"ng":(far>fl-20?"warn":"ok"),note:far>fl?"限度超過→延床の見直し":(far>fl-20?"限度まで余裕20%未満":"限度内")});
    else out.push({cat:"法規",label:"容積率",val:`${far.toFixed(0)}%`,lv:far>500?"ng":(far>300?"warn":"ok"),note:far>500?"用途地域の限度を超える可能性大":(far>300?"用途地域の限度を確認（諸元で限度%を入力可）":"目安内")});}
  }catch(e){}
  return out;
@@ -3541,7 +3505,7 @@ function renderTitle(){
  if(!bcArea){ U.blocks.forEach(b=>{const f1=Math.max(1,Math.round(posv(b.f1,1)));if(f1===1){const W=posv(b.w,Math.sqrt(posv(b.area,200)*posv(b.ratio,1.5)));const D=posv(b.d,Math.sqrt(posv(b.area,200)/posv(b.ratio,1.5)));bcArea+=W*D;}}); }
  // 延床は実測値（諸元）を優先、空欄なら形状概算
  const tFloor = posv(U.p.tArea,0) || st.floorArea;
- const far=site>0?(tFloor/site*100):0, bcr=site>0?(bcArea/site*100):0;
+ const far=site>0?(farBase(tFloor)/site*100):0, bcr=site>0?(bcArea/site*100):0;
  const barColor=(v,limit)=>v>limit?"#B0433A":"#2E7D5B";
  // 追加指標
  const prA=posv(U.p.privArea,0), un=Math.round(posv(U.p.units,0)), consA=posv(U.p.consArea,0);
@@ -3626,7 +3590,7 @@ function buildBIMMeta(){
         roadSlope_m:numv(U.road.slope,0),
         origin:{dx:numv(U.site.dx,0), dz:numv(U.site.dz,0)}},
   legal:{buildingCoverage_pct:site>0?+(bcArea/site*100).toFixed(1):null,
-         floorAreaRatio_pct:site>0?+(tFloor/site*100).toFixed(1):null},
+         floorAreaRatio_pct:site>0?+(farBase(tFloor)/site*100).toFixed(1):null},
   road:{width_m:posv(U.road.w,8), side:U.road.side, autoRoadShown:U.road.show!==false, sidewalkShown:!!U.road.walkShow, sidewalkWidth_m:numv(U.road.walkW,1.6),
         offset_m:{dx:numv(U.road.dx,0),dz:numv(U.road.dz,0)}, rotation_deg:numv(U.road.ry,0)},
   roadUse:(()=>{try{const r=roadworkCalc();return {mixer:U.roadwork.mixerSize,pump:U.roadwork.pumpSize,mountUp_m:numv(U.roadwork.mountUp,0),
@@ -3954,9 +3918,11 @@ function savePNG(){
  ui.forEach(e=>e.style.display="none");
  if(U.grid.show){U.grid.show=false;}
  rebuild();  // ガイド非表示・グリッド非表示で再構築
+ const vo=camera.view&&camera.view.enabled;if(vo)camera.clearViewOffset();
  renderer.render(scene,camera);
  const url=renderer.domElement.toDataURL("image/png");
  // 復帰
+ if(vo&&window.flowCenterView)flowCenterView();
  U._exporting=false;
  U.grid.show=prevGrid; rebuild();
  ui.forEach((e,i)=>e.style.display=prevDisp[i]);
@@ -3965,129 +3931,9 @@ function savePNG(){
  a.download=`${U.p.name||"BimGen"}_${({build:"仮設計画",demo:"既存解体",retain:"山留め掘削",pile:"杭工事",steel:"鉄骨建て方"})[U.tw.mode]||(U.line?"線画下絵":"パース")}.png`;
  a.click();
 }
-// ───── 検討シート出力（A4横1枚のHTML：印刷→PDF可。打合せ・報告・OJT記録用）─────
-function _shot(viewKey){
- // 指定視点で1枚撮影して dataURL を返す（UIは呼び出し側で隠す）
- const save={theta:ctrl.theta,phi:ctrl.phi,r:ctrl.r,cx:ctrl.cx,cz:ctrl.cz,ty:ctrl.ty,auto:U.auto};
- view(viewKey,{instant:true});
- camera.position.set(ctrl.cx+ctrl.r*Math.sin(ctrl.phi)*Math.cos(ctrl.theta),ctrl.ty+ctrl.r*Math.cos(ctrl.phi),ctrl.cz+ctrl.r*Math.sin(ctrl.phi)*Math.sin(ctrl.theta));
- camera.lookAt(ctrl.cx,ctrl.ty,ctrl.cz); renderer.render(scene,camera);
- const url=renderer.domElement.toDataURL("image/jpeg",0.86);
- Object.assign(ctrl,{theta:save.theta,phi:save.phi,r:save.r,cx:save.cx,cz:save.cz,ty:save.ty}); U.auto=save.auto;
- return url;
-}
+// 容積率の計算に使う面積：容積対象面積があればそれ、なければ延床面積
+function farBase(fallback){return posv(U.p.farArea,0)||posv(U.p.tArea,0)||fallback||0;}
 const _esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-function exportSheet(){
- // ポップアップ制限対策：クリック直後に空タブを確保（後で内容を書き込む）
- let pop=null; try{pop=window.open("","_blank");}catch(e){pop=null;}
- if(pop){try{pop.document.write("<title>検討シートを作成中…</title><p style='font-family:sans-serif;padding:24px;color:#555'>検討シートを作成しています…</p>");}catch(e){}}
- toast("検討シートを作成中…");
- // 3D撮影（グリッド・ガイド非表示）
- const prevGrid=U.grid.show; U._exporting=true; if(U.grid.show)U.grid.show=false; rebuild();
- const imgBird=_shot("bird"), imgTop=_shot("top");
- U._exporting=false; U.grid.show=prevGrid; rebuild(); renderBar();
- // データ収集
- const checks=collectChecks(); const si=slopeInfo(); let rc=null; try{rc=roadworkCalc();}catch(e){}
- const site=posv(U.p.siteArea,0)||siteArea(); const st=U._stats||{floorArea:0};
- const tFloor=posv(U.p.tArea,0)||st.floorArea; let bcArea=posv(U.p.bldgArea,0);
- if(!bcArea){U.blocks.forEach(b=>{if(Math.max(1,Math.round(posv(b.f1,1)))===1)bcArea+=posv(b.w,10)*posv(b.d,10);});}
- const far=site>0?tFloor/site*100:0, bcr=site>0?bcArea/site*100:0;
- const d=new Date(); const ymd=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
- const lvLabel={ok:"OK",warn:"注意",ng:"要検討",na:"—"};
- const crane=CRANE_SPECS[U.tw.craneModel]||null;
- const visibleCobj=(U.cobj||[]).filter(c=>cobjVisibleInPhase(c,U.tw.mode));
- const cobjRows=visibleCobj.map(c=>{const t=COBJ_TYPES[c.type];const sz=cobjSize(c.type,c.size)||{};return `<tr><td>${_esc(t?t.label:c.type)}</td><td>${_esc(sz.label||c.size||"")}</td><td class="n">${numv(c.x,0).toFixed(1)}, ${numv(c.z,0).toFixed(1)}</td><td>${c._warn?'<span class="ng">歩行帯と干渉</span>':"—"}</td></tr>`;}).join("");
- const annotRows=(U.annot||[]).map(a=>`<tr><td>${a.type==="zone"?"範囲":"文字"}</td><td>${_esc((ANNOT_COLORS.find(c=>c.key===a.color)||{}).label||a.color)}</td><td>${_esc(a.type==="text"?a.text:`${posv(a.w,6)}m × ${posv(a.d,6)}m`)}</td><td class="n">${numv(a.x,0).toFixed(1)}, ${numv(a.z,0).toFixed(1)}</td></tr>`).join("");
- const subRows=(U.subsurface||[]).map(s=>`<tr><td>${_esc((SUBSURFACE_TYPES[s.kind]||{}).label||s.kind)}</td><td class="n">${posv(s.w,3)}m × ${posv(s.d,14)}m</td><td class="n">${numv(s.x,0).toFixed(1)}, ${numv(s.z,0).toFixed(1)}</td></tr>`).join("");
- const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>検討シート ${_esc(U.p.name)}</title>
-<style>
-@page{size:A4 landscape;margin:12mm}
-body{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;color:#172236;margin:0;padding:14px;font-size:10.5px;background:#F3F6FA}
-h1{font-size:19px;margin:2px 0 0;color:#fff;letter-spacing:.01em}
-.hd{display:flex;justify-content:space-between;align-items:flex-end;background:linear-gradient(135deg,#111B2C,#1E304B);color:#fff;border-radius:9px;padding:10px 12px;margin-bottom:9px;border-left:4px solid #F2A33C}
-.meta{font-size:9.5px;color:#B9C6D8;text-align:right;line-height:1.5}
-.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
-.imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-.imgs>div{background:#fff;border:1px solid #DCE3EC;border-radius:8px;padding:4px;box-shadow:0 3px 10px rgba(24,39,63,.05)}
-.imgs img{width:100%;max-height:248px;object-fit:cover;border-radius:5px;display:block}
-.imgs small{display:block;font-size:8.5px;color:#66758A;margin:3px 2px 0;font-weight:600}
-h2{font-size:11px;margin:9px 0 4px;color:#16243D;border-left:3px solid #F2A33C;padding-left:6px;letter-spacing:.01em}
-table{border-collapse:collapse;width:100%;font-size:10.5px}
-th,td{border:1px solid #DDE2EA;padding:3px 6px;text-align:left;vertical-align:top}
-th{background:#EEF2F8;font-weight:600;color:#2E4057;font-size:10px}
-td.n{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
-.kv td:first-child{color:#6A7385;width:34%}
-.ok{color:#2E7D5B;font-weight:700}.warn{color:#C77F1A;font-weight:700}.ng{color:#B0433A;font-weight:700}
-.sum{display:flex;gap:8px;margin:4px 0 8px}
-.sum div{flex:1;border-radius:6px;padding:6px 8px;font-size:10px;text-align:center}
-.sum .a{background:#EEF6F1;color:#2E7D5B}.sum .b{background:#FFF6E6;color:#C77F1A}.sum .c{background:#FBEDEC;color:#B0433A}
-.sum b{display:block;font-size:16px}
-.note{font-size:9px;color:#6A7385;margin-top:10px;border-top:1px solid #DDE2EA;padding-top:5px;line-height:1.6}
-.sign{display:flex;gap:10px;margin-top:8px;font-size:9.5px}
-.sign div{flex:1;border:1px solid #DDE2EA;border-radius:4px;padding:4px 6px;height:28px;color:#6A7385}
-.bar{position:fixed;top:8px;right:8px;background:#16243D;color:#fff;border:none;padding:8px 14px;border-radius:99px;font-size:12px;cursor:pointer}
-@media print{.bar{display:none}body{padding:0}}
-</style></head><body>
-<button class="bar" onclick="window.print()">🖨 印刷 / PDF保存</button>
-<div class="hd"><div><div style="font-size:8px;color:#7FA4DD;letter-spacing:.16em;font-weight:700">BimGen / PROJECT REVIEW SHEET</div><h1>${_esc(U.p.name||"（案件名未入力）")}</h1></div>
-<div class="meta">作成日 ${ymd}　／　作成者 ＿＿＿＿＿＿<br>${_esc(U.p.addr||"")}</div></div>
-<div class="imgs"><div><img src="${imgBird}"><small>鳥瞰（仮設計画イメージ）</small></div><div><img src="${imgTop}"><small>配置（真上）</small></div></div>
-<div class="grid"><div>
-<h2>検討判定</h2>
-<div class="sum"><div class="a"><b>${checks.filter(c=>c.lv==="ok").length}</b>OK</div><div class="b"><b>${checks.filter(c=>c.lv==="warn").length}</b>注意</div><div class="c"><b>${checks.filter(c=>c.lv==="ng").length}</b>要検討</div></div>
-<table><tr><th>区分</th><th>項目</th><th>値</th><th>判定</th><th>所見</th></tr>
-${checks.map(c=>`<tr><td>${_esc(c.cat)}</td><td>${_esc(c.label)}</td><td class="n">${_esc(c.val)}</td><td class="${c.lv}">${lvLabel[c.lv]}</td><td>${_esc(c.note)}</td></tr>`).join("")}</table>
-${(U.roads||[]).length?`<h2>なぞった道路（地図・図面から）</h2><table><tr><th>道路</th><th>幅員</th><th>歩道 左/右</th><th>延長</th><th>車両</th><th>残り幅</th><th>判定</th></tr>${(U.roads||[]).map((r,i)=>{let len=0;for(let k=0;k<(r.pts||[]).length-1;k++)len+=Math.hypot(r.pts[k+1].x-r.pts[k].x,r.pts[k+1].z-r.pts[k].z);const c=(U._roadClear||[]).find(x=>x.ri===i)||{n:0,remain:numv(r.w,6),lv:"na"};
-  return `<tr><td>道路 ${i+1}</td><td class="n">${numv(r.w,6)} m</td><td class="n">${numv(r.walkL,0)} / ${numv(r.walkR,0)} m</td><td class="n">${len.toFixed(0)} m</td><td class="n">${c.n} 台</td><td class="n">${c.n?c.remain+" m":"—"}</td><td class="${c.lv}">${c.n?lvLabel[c.lv]:"—"}</td></tr>`;}).join("")}</table>`:""}
-${rc?`<h2>道路使用検討（生コン車＋ポンプ車）</h2><table class="kv">
-<tr><td>車種</td><td>ミキサー ${_esc(rc.mix.label||U.roadwork.mixerSize)} ／ ポンプ ${_esc(rc.pmp.label||U.roadwork.pumpSize)}</td></tr>
-<tr><td>縦列必要長 / 敷地間口</td><td class="n">${rc.lineLen} m / ${rc.front} m → <span class="${rc.fitFront?"ok":"ng"}">${rc.fitFront?"収まる":"収まらない"}</span></td></tr>
-<tr><td>道路幅員 / 歩道乗り上げ</td><td class="n">${rc.roadW} m / ${rc.mount} m</td></tr>
-<tr><td>残車道幅</td><td class="n">${rc.remain} m → <span class="${rc.emgOK?"ok":(rc.passOK?"warn":"ng")}">${rc.emgOK?"緊急車両4m確保":(rc.passOK?"すれ違い可・緊急車両4m未満":"3m未満・片側交互通行")}</span></td></tr>
-${(U.roadwork.permitPolice||U.roadwork.permitRoad||U.roadwork.permitOffice)?`<tr><td>許可条件メモ</td><td>${_esc([U.roadwork.permitPolice&&"警察："+U.roadwork.permitPolice,U.roadwork.permitRoad&&"道路管理者："+U.roadwork.permitRoad,U.roadwork.permitOffice&&"建設事務所："+U.roadwork.permitOffice].filter(Boolean).join(" ／ "))}</td></tr>`:""}
-</table>`:""}
-<h2>この工程で表示中の施工オブジェクト（${visibleCobj.length}）</h2>
-${cobjRows?`<table><tr><th>種別</th><th>サイズ</th><th>位置 X,Z (m)</th><th>備考</th></tr>${cobjRows}</table>`:`<div style="color:#6A7385">なし</div>`}
-</div><div>
-<h2>諸元</h2><table class="kv">
-<tr><td>用途・構造</td><td>${_esc(U.p.use)}・${_esc(U.p.struct)}造</td></tr>
-<tr><td>規模</td><td>地上${Math.round(posv(U.p.floors,0))}階　最高高さ ${posv(U.p.height,0)} m${posv(U.p.units,0)?`　${Math.round(posv(U.p.units,0))}戸`:""}</td></tr>
-<tr><td>敷地面積</td><td class="n">${site.toFixed(1)} m²${posv(U.p.siteArea,0)?"":"（形状から算出）"}</td></tr>
-<tr><td>建築面積 / 建蔽率</td><td class="n">${bcArea.toFixed(1)} m² / <span class="${posv(U.p.bcrLimit,0)?(bcr>posv(U.p.bcrLimit,0)?"ng":"ok"):(bcr>80?"ng":bcr>60?"warn":"ok")}">${bcr.toFixed(0)}%</span>${posv(U.p.bcrLimit,0)?`（限度 ${posv(U.p.bcrLimit,0)}%${U.p.bcrNote?"・"+_esc(U.p.bcrNote):""}）`:""}</td></tr>
-<tr><td>延床面積 / 容積率</td><td class="n">${tFloor.toFixed(1)} m² / <span class="${posv(U.p.farLimit,0)?(far>posv(U.p.farLimit,0)?"ng":"ok"):(far>500?"ng":far>300?"warn":"ok")}">${far.toFixed(0)}%</span>${posv(U.p.farLimit,0)?`（限度 ${posv(U.p.farLimit,0)}%）`:""}${posv(U.p.tArea,0)?"":"（形状概算）"}</td></tr>
-<tr><td>建物構成</td><td>${_esc(U.blocks.map(b=>`${b.label} ${b.f1}-${b.f2}F（${posv(b.w,0)}×${posv(b.d,0)}m）`).join("、"))}</td></tr>
-</table>
-<h2>敷地・地形・道路</h2><table class="kv">
-<tr><td>敷地寸法</td><td class="n">間口 ${posv(U.site.w,0)} m × 奥行 ${posv(U.site.d,0)} m</td></tr>
-<tr><td>設計GL</td><td class="n">${numv(U.site.gl,0).toFixed(2)} m</td></tr>
-<tr><td>敷地高低差 / 勾配</td><td class="n">${si.diff.toFixed(2)} m / 前後 ${si.gradeZ.toFixed(1)}%・左右 ${si.gradeX.toFixed(1)}%${si.diff>=0.05?`（${_esc(si.dirZ)}）`:"（平坦）"}</td></tr>
-<tr><td>前面道路</td><td class="n">幅員 ${posv(U.road.w,0)} m${U.road.side!=="none"?`　側道あり（${U.road.side==="left"?"左":"右"}）`:""}${Math.abs(numv(U.road.slope,0))>=0.05?`　道路傾斜 ${numv(U.road.slope,0)} m`:""}</td></tr>
-${U.geo&&U.geo.elev!=null?`<tr><td>標高（国土地理院）</td><td class="n">${_esc(U.geo.elev)} m　${_esc(U.geo.name||"")}</td></tr>`:""}
-</table>
-<h2>仮設計画</h2><table class="kv">
-<tr><td>タワークレーン</td><td>${U.tw.crane?`${_esc(U.tw.craneModel)}${crane?`（作業半径 ${crane.work}m・定格 ${crane.cap}t）`:""}`:"なし"}</td></tr>
-<tr><td>仮囲い</td><td>${U.tw.fence?`高さ ${numv(U.tw.fenceH,3)} m・ゲート ${({front:"前面",left:"左",right:"右",none:"なし"})[U.tw.fenceGate||"front"]}`:"なし"}</td></tr>
-<tr><td>外部足場</td><td>${U.tw.scaffold?"あり":"なし"}</td></tr>
-</table>
-${(()=>{const all=Object.entries(OJT_CHECKS).flatMap(([tab,arr])=>arr.map(i=>({...i,tab})));const done=all.filter(i=>U.ojt&&U.ojt[i.k]);if(!done.length&&!all.length)return "";
- return `<h2>OJT検討項目（${done.length}/${all.length} 検討済み）</h2><table><tr><th>状態</th><th>項目</th><th>出典</th></tr>${all.map(i=>`<tr><td class="${U.ojt&&U.ojt[i.k]?"ok":""}">${U.ojt&&U.ojt[i.k]?"✓":"□"}</td><td>${_esc(i.t)}</td><td class="n">OJT ${_esc(i.src)}</td></tr>`).join("")}</table>`;})()}
-${annotRows?`<h2>注記・申し送り（${(U.annot||[]).length}）</h2><table><tr><th>種別</th><th>色</th><th>内容</th><th>位置 X,Z (m)</th></tr>${annotRows}</table>`:""}
-${subRows?`<h2>地下支障物（参考）</h2><table><tr><th>種別</th><th>幅×長</th><th>位置 X,Z (m)</th></tr>${subRows}</table>`:""}
-<div class="sign"><div>確認者</div><div>上長確認</div><div>備考</div></div>
-</div></div>
-<div class="note">※本シートはBimGenによる初期検討の目安であり、正式な設計・施工計画・法規適合・許認可の可否を保証するものではありません。判定は一般的な基準による概算です。地図を含む場合の出典：国土地理院。</div>
-</body></html>`;
- const blob=new Blob([html],{type:"text/html;charset=utf-8"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a"); a.href=url; a.download=`${(U.p.name||"BimGen").replace(/[\\/:*?"<>|]/g,"_")}_検討シート.html`; a.click();
- if(pop){
-  try{pop.document.open();pop.document.write(html);pop.document.close();toast("検討シートを別タブで開き、ファイルも保存しました","ok");}
-  catch(e){try{pop.location=url;}catch(e2){}toast("検討シートを保存しました","ok");}
- }else{
-  toast("検討シートを保存しました。別タブが開かない場合はブラウザのポップアップを許可してください（ダウンロードしたHTMLを開いても同じ内容です）","ok");
- }
-}
-window.exportSheet=exportSheet;
 // ───── スタート画面・テンプレート（新規案件を1クリックで起こす）─────
 // 各テンプレートは東京の典型的な敷地条件を想定した現実的な初期値
 const TEMPLATES=[
@@ -4119,7 +3965,7 @@ const DEMO_CASE={
  blocks:[{id:1,label:"建物",f1:1,f2:8,w:10,d:15,dx:0,dz:0,ry:0}],
  road:{w:6,slope:0},
  tw:{mode:"build",crane:true,craneModel:"JCL022",craneX:9,craneZ:-4,fence:true,fenceH:3,fenceGate:"front",scaffold:true},
- cobj:[{type:"mixer",size:"8t",x:-6,z:16,ry:0},{type:"pump",size:"m4t",x:5,z:16,ry:0}],
+ cobj:[{type:"mixer",size:"8t",x:-6,z:15.5,ry:90},{type:"pump",size:"m4t",x:4,z:15.5,ry:270},{type:"asagao",size:"p20",x:0,z:8.7,w:12.4,d:2,h:1,ry:0,elev:9,ang:20}],
  annot:[{type:"text",x:9,z:5,ry:0,color:"red",text:"クレーン旋回注意",fsize:2},
         {type:"zone",x:-8,z:-6,w:5,d:6,ry:0,color:"amber"},
         {type:"text",x:-8,z:-6,ry:0,color:"amber",text:"資材置場",fsize:1.6}],
@@ -4163,14 +4009,13 @@ window.openBimSample=()=>{
  U.ojt=Object.assign({},BIM_SAMPLE.ojt); U.tw.person=false; U.tw.poles=false; U.road.walkShow=false;
  U.tab="検討"; U.tabGroup="4";
  closeStart(); rebuild();renderPanel();renderBar();view("bird");
- toast("BIM連携用フルサンプルを開きました。出力▾→BIM出力 で全項目入りの bim.json が出ます","ok");
+ toast("全項目入りサンプルを開きました","ok");
 };
 // 実案件ベースデモ：2026-09-24 ユーザー確定版 #5 を正とする。
 // 公開リポジトリには番地・緯度経度などの個別識別情報を持ち込まず、計画条件・形状・施工配置だけを反映。
-const REAL_DEMO_REV="20260924-5";
 const REAL_DEMO={
  p:{name:"実案件ベースデモ（都内・共同住宅12階）",use:"共同住宅（分譲）",struct:"RC",floors:12,height:37,addr:"",
-    siteArea:"200.83",bldgArea:"142.12",tArea:"1485.3",consArea:"1668",privArea:"1170",units:"21",
+    siteArea:"200.8",bldgArea:"139.1",tArea:"1475",farArea:"1204",consArea:"1668",privArea:"1169",units:"22",
     note:"実案件の計画条件を匿名化したデモ。塔状比4超の狭小地・前面道路下に地下鉄あり。",
     aiIncludeAddr:false,bcrLimit:100,farLimit:600,bcrNote:"商業地域・防火地域内耐火建築物"},
  site:{w:15.6,d:14,dx:0,dz:0,gl:0,h:[0,0,0,0],slopeDir:"flat",slopeDiff:0,
@@ -4197,10 +4042,8 @@ const REAL_DEMO={
    {type:"guard",size:"std",x:-10,z:10,ry:0,phase:"build"},
    {type:"walkzone",size:"std",x:0,z:10.2,ry:90,phase:"build"},
    {type:"lsev",size:"h32",x:3.2,z:7.3,w:3.2,d:5,h:32,ry:182,phase:"build"},
-   {type:"temp",size:"asagao",x:2.5,z:8.7,w:8,d:1.8,h:.2,ry:0,phase:"build",mountH:21},
-   {type:"temp",size:"asagao",x:-4,z:8.9,w:8,d:1.8,h:.2,ry:0,phase:"build",mountH:12},
-   {type:"temp",size:"asagao",x:2.5,z:8.8,w:8,d:1.8,h:.2,ry:0,phase:"build",mountH:12},
-   {type:"temp",size:"asagao",x:-3.7,z:8.7,w:8,d:1.8,h:.2,ry:0,phase:"build",mountH:21},
+   {type:"asagao",size:"p20",x:-.8,z:7.8,w:15.6,d:2,h:1,ry:0,elev:9,ang:20,phase:"build"},
+   {type:"asagao",size:"p20",x:-.8,z:7.8,w:15.6,d:2,h:1,ry:0,elev:22,ang:20,phase:"build"},
    {type:"obstacle",size:"tree",x:-2.4,z:11.2,w:3,d:3,h:6,ry:0,phase:"build"},
    {type:"safepath",size:"18m",x:-.1,z:15.7,w:1.2,d:18,h:.8,ry:90,phase:"build"}
  ],
@@ -4223,44 +4066,7 @@ function loadRealDemoState(tutorial){
  }else{U.tab="仮設";U.tabGroup="3";}
  closeStart();rebuild();renderPanel();renderBar();view(tutorial?"bird":"bird",{instant:true});
 }
-async function loadTutorialFinishedProject(skipped){
- const saved=readTutorialFinishState();
- if(saved){
-  resetToDefault();
-  applyState(JSON.parse(JSON.stringify(saved)));
-  U.auto=false;U.sel=null;
-  U.tab="施工/CAD";U.tabGroup="3";
-  ensureLayers();Object.keys(LAYER_DEFAULTS).forEach(k=>U.layers[k]=true);
-  rebuild();renderPanel();renderBar();
-  if(U.geo&&U.geo.lat!=null&&U.geo.lon!=null){
-   try{await loadGsiMap();}catch(e){}
-  }
-  view("bird",{intro:true,duration:720});
-  saveDraft();
-  toast(skipped?"チュートリアルをスキップしました。保存済みの完成案件を開きました。":"チュートリアル完了。保存済みの完成案件を開きました。","ok");
-  return true;
- }
- // 公開コードには実在住所・座標を埋め込まず、完成形の匿名デモをフォールバックにする。
- loadRealDemoState(false);
- U.layers.nbs=true;U.layers.annot=true;U.layers.sub=true;U.layers.roads=true;U.layers.fence=true;U.layers.crane=true;U.layers.tempobj=true;U.layers.vehicles=true;U.layers.safety=true;U.layers.obstacles=true;
- rebuild();renderPanel();renderBar();view("bird",{intro:true,duration:720});
- toast("完成案件を表示しました。地図まで同じ状態にするには、完成版案件ファイルを一度読み込むとこの端末に記憶されます。","ok");
- return false;
-}
-window.loadTutorialFinishedProject=loadTutorialFinishedProject;
-
-window.openRealDemo=()=>{
- const loadDemo=()=>{
-  try{
-   const d=readDraft();
-   if(d&&d.data){const p=JSON.parse(d.data);cacheTutorialFinishState(p);}
-  }catch(e){}
-  cacheTutorialFinishState(U);
-  loadRealDemoState(true);
-  setTimeout(()=>startRealTutorial(),1180);
- };
- if(typeof window.v4DemoEnter==="function")window.v4DemoEnter(loadDemo);else loadDemo();
-};
+window.openRealDemo=()=>startTutorial();
 function resetToDefault(){
  // U を初期状態に戻す（テクスチャ等は破棄）
  const def=JSON.parse(_U_DEFAULT);
@@ -4276,8 +4082,7 @@ window.newBlank=()=>{
  U.p.name="新規案件（図面から）"; U.blocks=[]; U.site.active=false;U.site.poly=null; U.road.show=false; U.road.walkShow=false; U.tw.person=false; U.tw.fence=false; U.tw.crane=false; U.tw.scaffold=false; U.tw.ev=false; U.tw.mixer=false; U.tw.poles=false; U.nbs=[];
  U.tab="諸元"; U.tabGroup="1";
  closeStart(); rebuild();renderPanel();renderBar();view("bird");
- toast("新規案件を開始しました。まず案件情報と住所を入力してください。住所から地図をそのまま取得できます。","ok");
-};
+ };
 window.newFromTemplate=(key)=>{
  const tp=TEMPLATES.find(t=>t.key===key); if(!tp)return;
  resetToDefault();
@@ -4286,8 +4091,8 @@ window.newFromTemplate=(key)=>{
  U.blocks=JSON.parse(JSON.stringify(tp.blocks)); U.cobj=tp.cobj?JSON.parse(JSON.stringify(tp.cobj)):[];
  U.tab="仮設";U.tabGroup="3";
  closeStart(); rebuild();renderPanel();renderBar();view("bird");
- if(document.body.classList.contains("simple")){toast(tp.name+"：画面を回して、下の「工程」「仮設」を触ってみてください","ok");}
- else toast(tp.name+" のサンプルで開始しました。諸元タブで案件名・住所を入力してください","ok");
+ if(document.body.classList.contains("simple")){toast(tp.name+" のサンプルを開きました","ok");}
+ else toast(tp.name+" のサンプルを開きました","ok");
 };
 // ───── 概算COMPASから案件を受け取る（URLの #compas=… ）─────
 // COMPASの「BimGenで形をつくる」が、案件名・用途・構造・階数・高さ・面積・住所・発注者と、
@@ -4297,7 +4102,7 @@ window.newFromTemplate=(key)=>{
 window.openFromCompas=(d)=>{
  if(!d||typeof d!=="object"||!d.p)return false;
  resetToDefault();
- const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
+ const p={};["name","use","struct","floors","height","addr","siteArea","bldgArea","tArea","consArea","farArea","privArea","units","note","client"].forEach(k=>{if(d.p[k]!=null&&d.p[k]!=="")p[k]=d.p[k];});
  deepMerge(U,{p});
  const pts=(a)=>Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.z)).slice(0,200).map(q=>({x:+(+q.x).toFixed(2),z:+(+q.z).toFixed(2)})):[];
  if(d.site&&typeof d.site==="object"){
@@ -4337,206 +4142,12 @@ window.openDemoCase=()=>{
 function closeStart(){document.body.classList.remove("start-open");setLeftPanelCollapsed(true);const s=document.getElementById("start");if(s){s.classList.add("hide");setTimeout(()=>{s.style.display="none";},260);}}
 window.closeStart=closeStart;
 // ───── 実案件 GUIDE MODE：ボタンを覚えさせず、1アクションずつ体験 ─────
-const REAL_TUTORIAL={active:false,step:0,traceI:0,complete:false,loading:false,allow:null,target:null};
-async function tutorialLoadPlan(){
- if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==2||REAL_TUTORIAL.loading)return;
- REAL_TUTORIAL.loading=true;tutorialRender();
- try{
-  const res=await fetch("./tutorial-plan.pdf");
-  if(!res.ok)throw new Error("PDF "+res.status);
-  const buf=await res.arrayBuffer();
-  if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==2)return;
-  U.under.raw=buf;U.under.pages=1;U.under.page=1;
-  U.under.show=true;U.under.width=52;U.under.opacity=.94;U.under.rot=0;U.under.dx=0;U.under.dz=0;
-  U.layers.under=true;U.layers.site=false;
-  await renderPdfPage();
-  if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==2)return;
-  view("top",{instant:true});v4Nudge("SAMPLE PDF / LOADED");tutorialSetStep(3);
- }catch(err){toast("サンプルPDFを読み込めませんでした。通信を確認して再試行してください","err");}
- finally{REAL_TUTORIAL.loading=false;if(REAL_TUTORIAL.active&&REAL_TUTORIAL.step===2)tutorialRender();}
-}
-function tutorialTraceWorld(){
- const b=REAL_DEMO.blocks[0],hw=b.w/2,hd=b.d/2;
- return [{x:b.dx-hw,z:b.dz-hd},{x:b.dx+hw,z:b.dz-hd},{x:b.dx+hw,z:b.dz+hd},{x:b.dx-hw,z:b.dz+hd}];
-}
-function tutorialScreenPoint(p){
- const v=new THREE.Vector3(p.x,.55,p.z).project(camera),r=renderer.domElement.getBoundingClientRect();
- return {x:r.left+(v.x+1)*.5*r.width,y:r.top+(1-v.y)*.5*r.height};
-}
-function clearTutorialTrace(){const e=document.getElementById("rt-trace-layer");if(e)e.remove();}
-function renderTutorialTrace(){
- clearTutorialTrace();if(!REAL_TUTORIAL.active||![3,5].includes(REAL_TUTORIAL.step))return;
- const pts=(REAL_TUTORIAL.step===5?[{x:REAL_DEMO.tw.craneX,z:REAL_DEMO.tw.craneZ}]:tutorialTraceWorld()).map(tutorialScreenPoint),root=document.createElement("div");root.id="rt-trace-layer";
- const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox",`0 0 ${innerWidth} ${innerHeight}`);
- for(let i=1;i<=Math.min(REAL_TUTORIAL.traceI,pts.length-1);i++){const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.setAttribute("x1",pts[i-1].x);l.setAttribute("y1",pts[i-1].y);l.setAttribute("x2",pts[i].x);l.setAttribute("y2",pts[i].y);l.setAttribute("class","rt-trace-line");svg.appendChild(l);}
- root.appendChild(svg);
- pts.forEach((p,i)=>{const d=document.createElement("button");d.className="rt-trace-dot "+(REAL_TUTORIAL.step===5||i===REAL_TUTORIAL.traceI?"current":i<REAL_TUTORIAL.traceI?"done":"next");d.style.left=p.x+"px";d.style.top=p.y+"px";d.setAttribute("aria-label",REAL_TUTORIAL.step===5?"タワークレーンをここに配置":"建物の頂点 "+(i+1));d.innerHTML=`<i>${REAL_TUTORIAL.step===5?"TC":i+1}</i>`;d.disabled=REAL_TUTORIAL.step===3&&i!==REAL_TUTORIAL.traceI;d.onclick=()=>REAL_TUTORIAL.step===5?tutorialPlaceCrane():tutorialTraceHit(i);root.appendChild(d);});
- document.body.appendChild(root);
-}
-window.tutorialTraceHit=(i)=>{
- if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==3||i!==REAL_TUTORIAL.traceI)return;
- const p=tutorialTraceWorld()[i];
- U.polyInput.pts.push({x:+(p.x-numv(U.site.dx,0)).toFixed(2),z:+(p.z-numv(U.site.dz,0)).toFixed(2)});
- REAL_TUTORIAL.traceI++;rebuild();renderTutorialTrace();v4Nudge("POINT "+REAL_TUTORIAL.traceI+" / 4");
- if(REAL_TUTORIAL.traceI>=4){setTimeout(()=>{
-  if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==3)return;
-  U.blocks.push({id:Date.now(),label:"住棟",f1:1,f2:Math.max(1,Math.round(posv(U.p.floors,12))),shape:"poly",poly:U.polyInput.pts.slice(),dx:0,dz:0,ry:0});
-  U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;U.layers.site=true;U.layers.building=true;
-  rebuild();clearTutorialTrace();v4Nudge("BUILDING OUTLINE / COMPLETE");setTimeout(()=>tutorialSetStep(4),520);
- },220);}
-};
-function tutorialPrepareStep(n){
- REAL_TUTORIAL.allow=null;REAL_TUTORIAL.target=null;clearTutorialTrace();
- if(n===0){U.tabGroup="1";U.tab="諸元";U.layers.under=false;renderPanel();rebuild();view("bird",{instant:true});}
- if(n===1){U.tabGroup="1";U.tab="諸元";renderPanel();view("bird",{instant:true});}
- if(n===2){U.tabGroup="1";U.tab="下敷き";renderPanel();U.layers.site=false;rebuild();view("top",{instant:true});}
- if(n===3){U.tabGroup="2";U.tab="形状";U.polyInput.on=true;U.polyInput.target=null;U.polyInput.pts=[];renderPanel();U.layers.under=true;U.layers.site=false;rebuild();view("top",{instant:true});REAL_TUTORIAL.traceI=0;setTimeout(renderTutorialTrace,80);}
- if(n===4){
-  U.layers.under=false;U.layers.site=true;U.layers.building=true;U.tw.mode="build";U.tw.step=10;U.tw.crane=false;U.tabGroup="3";U.tab="仮設";
-  renderPanel();rebuild();view("bird",{instant:true});REAL_TUTORIAL.target="#tutorial-tc-control";REAL_TUTORIAL.allow="#tutorial-tc-control";
- }
-  if(n===5){U.tw.crane=false;renderPanel();rebuild();view("bird",{instant:true});setTimeout(renderTutorialTrace,80);}
-}
 // The placement dot is rendered after the crane has been selected.
-const REAL_TUTORIAL_STEPS=[
- {code:"01 / PROJECT DATA",title:"まず、案件情報を開きます。",body:"案件名・用途・構造・階数など、設計概要を最初に確認します。青く光っている「案件情報」を押してください。"},
- {code:"02 / DESIGN SUMMARY",title:"設計概要を入れます。",body:"今回はサンプルなので入力済みです。RC造・12階・高さ37mなど、ここが3Dの基本条件になります。",action:"入力済みの設計概要を確認 →"},
- {code:"03 / SAMPLE PLAN",title:"案件プランPDFを入れます。",body:"チュートリアル用の配置計画図を用意してあります。押すと図面が下敷きとして表示されます。",action:"サンプル案件プランPDFを読み込む"},
- {code:"04 / TRACE BUILDING",title:"建物の形をなぞります。",body:"図面上に出る青い点を 1 → 4 の順に押してください。指示された点以外は操作できません。"},
- {code:"05 / TEMPORARY WORKS",title:"仮設を選びます。",body:"今回はタワークレーンを選択します。左の青く光る項目をONにしてください。"},
-  {code:"06 / PLACE CRANE",title:"タワークレーンを配置します。",body:"建物のそばに表示されたTCの点を押してください。配置を確認して完成です。"}
-];
-function tutorialRender(){
- let el=document.getElementById("real-tutorial");if(!el){el=document.createElement("div");el.id="real-tutorial";document.body.appendChild(el);}
- if(!REAL_TUTORIAL.active){el.remove();return;}
- const s=REAL_TUTORIAL_STEPS[REAL_TUTORIAL.step],simple=document.body.classList.contains("simple");
- if(REAL_TUTORIAL.complete){
-  el.innerHTML=`<div class="rt-dock"><div class="rt-head"><button class="rt-skip" onclick="exitRealTutorial(false)">自由操作へ</button></div><div class="rt-card complete"><small>GUIDED PROJECT / COMPLETE</small><h2>基本的な施工計画が<br><em>完成しました。</em></h2><p>案件情報 → 図面 → トレース → 仮設配置。ここからは全機能を自由に触れます。</p><button class="rt-primary" onclick="exitRealTutorial(false)">自由操作を始める <b>→</b></button></div></div>`;
-  return;
- }
- let action="";
- if(REAL_TUTORIAL.step===1)action=`<button class="rt-primary" onclick="tutorialSetStep(2)">${s.action}<b>→</b></button>`;
- if(REAL_TUTORIAL.step===2)action=`<button class="rt-primary" onclick="tutorialLoadPlan()" ${REAL_TUTORIAL.loading?"disabled":""}>${REAL_TUTORIAL.loading?"PDFを読み込み中…":s.action}<b>→</b></button>`;
- if(REAL_TUTORIAL.step===0)action=`<button class="rt-primary" onclick="tutorialSetStep(1)">案件情報を確認する <b>→</b></button>`;
- if(REAL_TUTORIAL.step===4)action=`<button class="rt-primary" onclick="tutorialSelectCrane()">タワークレーンを選択 <b>→</b></button>`;
- if(REAL_TUTORIAL.step===5)action=`<button class="rt-primary" onclick="tutorialPlaceCrane()">この位置にタワークレーンを配置 <b>→</b></button>`;
- el.innerHTML=`<div class="rt-dock"><div class="rt-head"><button class="rt-skip" onclick="exitRealTutorial(true)">チュートリアルをスキップ <small>ESC</small></button><div class="rt-progress" aria-label="${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length}">${REAL_TUTORIAL_STEPS.map((_,i)=>`<i class="${i<REAL_TUTORIAL.step?"done":i===REAL_TUTORIAL.step?"on":""}"></i>`).join("")}</div></div><div class="rt-card"><small>${REAL_TUTORIAL.step+1} / ${REAL_TUTORIAL_STEPS.length} · GUIDED PROJECT / ${s.code}</small><h2>${s.title}</h2><p>${s.body}</p>${action||'<div class="rt-wait"><i></i><span>青く光っている場所だけ操作できます</span></div>'}</div></div>`;
- setTimeout(tutorialHighlight,30);
-}
-function tutorialHighlight(){
- document.querySelectorAll(".tutorial-target").forEach(x=>x.classList.remove("tutorial-target"));
- if(!REAL_TUTORIAL.active||!REAL_TUTORIAL.target)return;
- const t=document.querySelector(REAL_TUTORIAL.target);if(t){t.classList.add("tutorial-target");try{t.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){}}
-}
-window.tutorialSetStep=(n)=>{if(!REAL_TUTORIAL.active)return;REAL_TUTORIAL.step=n;REAL_TUTORIAL.complete=false;tutorialPrepareStep(n);tutorialRender();};
-window.tutorialSelectCrane=()=>{if(REAL_TUTORIAL.active&&REAL_TUTORIAL.step===4){U.tw.crane=true;tutorialSetStep(5);}};
-window.tutorialPlaceCrane=()=>{if(!REAL_TUTORIAL.active||REAL_TUTORIAL.step!==5)return;U.tw.craneX=REAL_DEMO.tw.craneX;U.tw.craneZ=REAL_DEMO.tw.craneZ;U.tw.crane=true;tutorialComplete();};
-function tutorialComplete(){
- if(!REAL_TUTORIAL.active)return;REAL_TUTORIAL.complete=true;REAL_TUTORIAL.allow=null;REAL_TUTORIAL.target=null;clearTutorialTrace();U.tw.crane=true;U.tw.craneModel="JCL015_H";U.sel="crane";rebuild();renderPanel();renderBar();focusSelectionCamera("crane",{duration:620});v4Nudge("TOWER CRANE / SET");tutorialRender();
-}
-window.startRealTutorial=()=>{
- setLeftPanelCollapsed(false);
- REAL_TUTORIAL.active=true;REAL_TUTORIAL.loading=false;REAL_TUTORIAL.step=0;REAL_TUTORIAL.traceI=0;REAL_TUTORIAL.complete=false;document.body.classList.add("tutorial-mode");tutorialPrepareStep(0);tutorialRender();
-};
-window.exitRealTutorial=async(skipped)=>{
- REAL_TUTORIAL.active=false;REAL_TUTORIAL.complete=false;REAL_TUTORIAL.allow=null;REAL_TUTORIAL.target=null;document.body.classList.remove("tutorial-mode");clearTutorialTrace();
- const e=document.getElementById("real-tutorial");if(e)e.remove();document.querySelectorAll(".tutorial-target").forEach(x=>x.classList.remove("tutorial-target"));
- U.polyInput.on=false;U.polyInput.pts=[];U.polyInput.target=null;
- await loadTutorialFinishedProject(!!skipped);
-};
-document.addEventListener("pointerdown",(e)=>{
- if(!REAL_TUTORIAL.active)return;
- if(e.target.closest("#real-tutorial")||e.target.closest(".rt-trace-dot.current")||e.target.closest(".tutorial-target"))return;
- const allow=REAL_TUTORIAL.allow&&e.target.closest(REAL_TUTORIAL.allow);
- if(allow)return;
- e.preventDefault();e.stopImmediatePropagation();
- const card=document.querySelector("#real-tutorial .rt-card");if(card){card.classList.remove("blocked");void card.offsetWidth;card.classList.add("blocked");}
-},true);
-document.addEventListener("click",(e)=>{
- if(!REAL_TUTORIAL.active||REAL_TUTORIAL.complete)return;
- if(REAL_TUTORIAL.allow&&e.target.closest(REAL_TUTORIAL.allow)){
-  if(REAL_TUTORIAL.step===0)setTimeout(()=>tutorialSetStep(1),100);
-  else if(REAL_TUTORIAL.step===4)setTimeout(()=>{if(REAL_TUTORIAL.active&&U.tw.crane)tutorialSetStep(5);},140);
- }
-},true);
-document.addEventListener("wheel",(e)=>{if(REAL_TUTORIAL.active){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});
-document.addEventListener("keydown",(e)=>{
- if(!REAL_TUTORIAL.active)return;
- if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();exitRealTutorial(true);return;}
- e.preventDefault();e.stopImmediatePropagation();
-},true);
-window.addEventListener("resize",()=>{if(REAL_TUTORIAL.active&&[3,5].includes(REAL_TUTORIAL.step))setTimeout(renderTutorialTrace,30);});
 
 // ───── 初めての方向けガイド（ツアー）：デモ案件を開いて5ステップを順に案内 ─────
-const TOUR_STEPS=[
- {t:"① 3Dの動かし方",b:"空白ドラッグ＝画面移動、Ctrl＋ドラッグ／ホイール押込みドラッグ＝視点回転。Shift＋ホイール押込み＝画面移動。物の上はドラッグ＝移動、Ctrl＋ドラッグ＝その物を回転。ホイール／2本指で拡大縮小します。",do:()=>{view("bird");}},
- {t:"② 検討判定（右下）",b:"OK／注意／要検討が常に出ます。行にマウスを乗せると対処の目安。今は「要検討」がある狭小地の例です。",do:()=>{U._hudMin=false;renderHUD();}},
- {t:"③ 左の段階バー",b:"①案件 → ②図面・敷地 → ③仮設 → ④検討。案件情報から地図・PDF、敷地と建物をなぞり、最後に仮設をじっくり詰めます。",do:()=>{U.tabGroup="3";U.tab="仮設";renderPanel();}},
- {t:"④ 上の道具でなぞる",b:"敷地・建物・道路・仮囲いは、地図や図面の上をクリックしてなぞります。Backspaceで1点戻す、Escで中止。",do:()=>{view("top");}},
- {t:"⑤ 出力と保存",b:"④「検討・出力」→ 📄検討シートでA4横1枚に。💾保存で案件ファイル。作業中の内容はこの端末に自動退避されます。",do:()=>{U.tabGroup="4";U.tab="検討";renderPanel();view("bird");}},
-];
-let _tourI=0;
-window.startTour=()=>{openDemoCase();setLeftPanelCollapsed(false);_tourI=0;setTimeout(()=>renderTour(),350);};
-window.tourNext=(d)=>{_tourI+=d;if(_tourI<0)_tourI=0;if(_tourI>=TOUR_STEPS.length){endTour();return;}renderTour();};
-window.endTour=()=>{const el=document.getElementById("tour");if(el)el.style.display="none";try{localStorage.setItem("bimgen_tour_done","1");}catch(e){}toast("ガイド終了。右上「＋ 新規」からいつでもやり直せます","ok");};
-function renderTour(){
- let el=document.getElementById("tour");if(!el){el=document.createElement("div");el.id="tour";document.body.appendChild(el);}
- const s=TOUR_STEPS[_tourI];if(!s)return;try{s.do&&s.do();}catch(e){}
- el.style.display="";
- el.innerHTML=`<div class="tour-h"><span>はじめてガイド　${_tourI+1} / ${TOUR_STEPS.length}</span><span class="sc-x" onclick="endTour()">✕</span></div>
-  <div class="tour-b"><b>${s.t}</b><p>${s.b}</p>
-  <div class="tour-f"><button class="btn" ${_tourI===0?"disabled":""} onclick="tourNext(-1)">← 前へ</button><span class="tour-dots">${TOUR_STEPS.map((_,i)=>`<i class="${i===_tourI?"on":""}"></i>`).join("")}</span><button class="btn primary" onclick="tourNext(1)">${_tourI===TOUR_STEPS.length-1?"おわり":"次へ →"}</button></div></div>`;
-}
 // ───── 初回オンボーディング（1画面）とコーチ表示 ─────
-function _onbDone(){try{return localStorage.getItem("bimgen_onb")==="1";}catch(e){return true;}}
-function _onbMark(){try{localStorage.setItem("bimgen_onb","1");}catch(e){}}
-window.closeOnb=()=>{const o=document.getElementById("onb");if(o)o.remove();_onbMark();};
-window.openOnb=()=>{
- let o=document.getElementById("onb");if(!o){o=document.createElement("div");o.id="onb";document.body.appendChild(o);}
- o.innerHTML=`<div class="onb-card"><h1>図面・地図を、その場で3Dに。</h1><p>まずはサンプルを開いて、指で回してみてください。工程を切り替えたり、クレーンや車両を動かせます。</p>
-  <button class="onb-main" onclick="closeOnb();openRealDemo()"><b>実案件で見る</b><small>都内・共同住宅12階（狭小地・地下鉄直下）— 仮囲い・クレーン・生コン車まで入った状態</small></button>
-  <div class="onb-row"><button class="onb-sub" onclick="closeOnb();newFromTemplate('apt8');coach(1)">共同住宅 8階</button><button class="onb-sub" onclick="closeOnb();newFromTemplate('office5');coach(1)">事務所ビル 5階</button></div>
-  <button class="onb-skip" onclick="closeOnb();openStart()">他のサンプル・自分で作る ▸</button></div>`;
-};
-let _coachT=null;
-window.coach=(step)=>{
- let c=document.getElementById("coach");if(!c){c=document.createElement("div");c.id="coach";document.body.appendChild(c);c.onclick=()=>{c.className="";};}
- clearTimeout(_coachT);
- const simple=document.body.classList.contains("simple");
- if(step===1){c.className="show top";c.innerHTML=`指1本で回す・2本で寄せる<small>${simple?"次に、下の「工程」を押してみてください":"次に、左の「③ 仮設を計画」で工程を切り替えてみてください"}</small>`;_coachT=setTimeout(()=>coach(2),6000);}
- else if(step===2){c.className="show bottom";c.innerHTML=`${simple?"下の「工程」で施工の状態が変わります":"工程フェーズを切り替えると施工の状態が変わります"}<small>${simple?"「仮設」でクレーン・車両をON、タップして動かせます":"仮設タブでクレーン・車両を配置し、3D上でドラッグできます"}</small>`;_coachT=setTimeout(()=>{c.className="";},9000);}
- else c.className="";
-};
 // ───── BimGen UI v4 / Stage 1：スタート体験・モーション基盤 ─────
-const V4_PHASE_NO={demo:"01",retain:"02",pile:"03",steel:"04",build:"05",plan:"06"};
-let _v4FxTimer=null,_v4NudgeTimer=null;
-window.v4PhaseFlash=(key,label)=>{
- let el=document.getElementById("v4-phase-flash");
- if(!el){el=document.createElement("div");el.id="v4-phase-flash";document.body.appendChild(el);}
- clearTimeout(_v4FxTimer);
- el.className="";
- el.innerHTML=`<span>PHASE ${V4_PHASE_NO[key]||"--"}</span><b>${label||""}</b><small>CONSTRUCTION SEQUENCE</small>`;
- requestAnimationFrame(()=>el.classList.add("show"));
- _v4FxTimer=setTimeout(()=>el.classList.remove("show"),720);
-};
-window.v4DemoEnter=(run)=>{
- let el=document.getElementById("v4-demo-enter");
- if(!el){el=document.createElement("div");el.id="v4-demo-enter";document.body.appendChild(el);}
- el.className="";
- el.innerHTML=`<div class="v4de-grid"></div><div class="v4de-inner">
-   <div class="v4de-code">REAL PROJECT / 01</div>
-   <div class="v4de-line"></div>
-   <h2>CONSTRUCTION<br><span>PLAN ONLINE</span></h2>
-   <p>都内共同住宅 / RC12F</p>
-   <div class="v4de-meta"><span>3D MODEL</span><span>TEMP WORKS</span><span>PROJECT CHECK</span></div>
-   <div class="v4de-load"><i></i></div>
-  </div>`;
- requestAnimationFrame(()=>el.classList.add("show"));
- setTimeout(()=>{try{run&&run();}catch(e){console.error(e);}},260);
- setTimeout(()=>{if(typeof view==="function")view("bird",{intro:true,duration:980});},860);
- setTimeout(()=>el.classList.add("out"),1010);
- setTimeout(()=>{el.className="";el.innerHTML="";},1370);
-};
+let _v4NudgeTimer=null;
 window.v4PanelStage=(key,label)=>{
  if(document.body.classList.contains("simple"))return;
  let el=document.getElementById("v4-panel-stage");
@@ -4553,18 +4164,6 @@ window.v4Nudge=(txt)=>{
  clearTimeout(_v4NudgeTimer);el.textContent=txt;el.className="show";
  _v4NudgeTimer=setTimeout(()=>el.className="",620);
 };
-window.v4NewProject=()=>{
- const go=()=>{
-  closeStart();
-  if(document.body.classList.contains("simple")){openSheet("edit");}
-  else{newBlank();U.tabGroup="1";U.tab="諸元";renderPanel();view("bird",{intro:true,duration:720});}
- };
- let el=document.getElementById("v4-new-enter");
- if(!el){el=document.createElement("div");el.id="v4-new-enter";document.body.appendChild(el);}
- el.innerHTML=`<div><small>NEW PROJECT / 02</small><b>PROJECT<br><span>SETUP</span></b><i></i></div>`;
- el.className="show";
- setTimeout(go,260);setTimeout(()=>el.classList.add("out"),480);setTimeout(()=>{el.className="";el.innerHTML="";},760);
-};
 window.openStart=()=>{
  document.body.classList.add("start-open");
  setLeftPanelCollapsed(true);
@@ -4573,57 +4172,30 @@ window.openStart=()=>{
  if(!s){s=document.createElement("div");s.id="start";document.body.appendChild(s);}
  s.className="v4-start";
  const d=(draftEnabled&&draftEnabled())?readDraft():null;
- const resume=d?`<button class="v4-resume" onclick="restoreDraft()"><span>RESUME</span><b>前回の続きから</b><small>${_esc(d.name||"（案件名未入力）")}</small></button>`:"";
  s.innerHTML=`<div class="v4-start-card">
   <div class="v4-start-top">
-   <div class="v4-brand"><span class="v4-brand-mark">BG</span><div><b>BimGen</b><small>CONSTRUCTION COMMAND INTERFACE</small></div></div>
+   <div class="v4-brand"><span class="v4-brand-mark">BG</span><div><b>BimGen</b><small>施工計画・概算BIM</small></div></div>
    <button class="v4-x" onclick="closeStart()" aria-label="閉じる">×</button>
   </div>
-
   <div class="v4-hero">
-   <div class="v4-kicker">3D CONSTRUCTION PLANNING / EARLY STAGE</div>
    <h1>図面から、<br><em>施工を考える。</em></h1>
    <p>図面・地図を立体化し、工程と仮設をその場で動かす。<br>営業・施工の初期検討を、ひとつの3D画面で。</p>
   </div>
-
   <div class="v4-entry-grid">
-   <button class="v4-entry real" onclick="openRealDemo()">
-    <span class="v4-entry-no">01</span><span class="v4-entry-tag">REAL PROJECT</span>
-    <b>実案件で<br>BimGenを体験する。</b>
-    <small>GUIDED PROJECT / 6 STEP<br>案件情報 → PDF → 敷地・建物 → 仮設</small>
-    <i>START TUTORIAL <strong>→</strong></i>
-   </button>
-   <button class="v4-entry new" onclick="v4NewProject()">
-    <span class="v4-entry-no">02</span><span class="v4-entry-tag">NEW PROJECT</span>
-    <b>自分の案件を<br>3Dで立ち上げる。</b>
-    <small>諸元から簡易作成 / 図面・地図から作成<br>あとから詳細編集できます</small>
-    <i>CREATE PROJECT <strong>→</strong></i>
-   </button>
+   <button class="v4-entry real" onclick="openRealDemo()"><b>実案件で<br>BimGenを体験する。</b><small>5ステップで、図面から施工計画まで</small><i>体験をはじめる <strong>→</strong></i></button>
+   <button class="v4-entry new" onclick="v4NewProject()"><b>自分の案件を<br>3Dで立ち上げる。</b><small>住所と図面（PDF・写真）があれば始められます</small><i>案件をつくる <strong>→</strong></i></button>
   </div>
-
-  <div class="v4-cap">
-   <div><span>01</span><b>3D化</b><small>DRAWING → MODEL</small></div>
-   <div><span>02</span><b>施工検討</b><small>PLAN → SIMULATE</small></div>
-   <div><span>03</span><b>条件判定</b><small>CHECK → REVIEW</small></div>
-   <div><span>04</span><b>共有</b><small>OUTPUT → SHARE</small></div>
-  </div>
-
-  ${resume}
-
+  <div class="v4-quick">${d?`<button onclick="restoreDraft()"><b>前回の続きから</b><small>${_esc(d.name||"（案件名未入力）")}</small></button>`:""}
+   <button onclick="document.getElementById('json-file').click();closeStart()"><b>保存したファイルを開く</b><small>.json／.bsjson</small></button></div>
   <details class="v4-more">
-   <summary><span>OTHER ENTRY</span> その他のサンプル・保存データを開く <b>＋</b></summary>
+   <summary>サンプルから始める <b>＋</b></summary>
    <div class="v4-more-body">
-    <div class="v4-sample-grid">${TEMPLATES.map((t,i)=>`<button class="v4-sample" onclick="newFromTemplate('${t.key}')"><span>${String(i+1).padStart(2,"0")}</span><b>${t.name}</b><small>${t.sub}</small></button>`).join("")}</div>
-    <div class="v4-subactions">
-     <button onclick="openDemoCase()">DEMO CASE<small>傾斜地・仮囲い・クレーン入り</small></button>
-     <button onclick="openBimSample()">BIM FULL SAMPLE<small>BIM出力・検討シート検証用</small></button>
-     <button onclick="document.getElementById('json-file').click();closeStart()">OPEN FILE<small>.json / .bsjson</small></button>
-     <button onclick="startTour()">QUICK GUIDE<small>ガイド付きで操作を見る</small></button>
-    </div>
+    <div class="v4-sample-grid">${TEMPLATES.map(t=>`<button class="v4-sample" onclick="newFromTemplate('${t.key}')"><b>${t.name}</b><small>${t.sub}</small></button>`).join("")}
+     <button class="v4-sample" onclick="openDemoCase()"><b>傾斜地の共同住宅</b><small>高低差1.2m・要検討が出る狭小地の例</small></button>
+     <button class="v4-sample" onclick="openBimSample()"><b>全項目入りサンプル</b><small>BIM出力・検討シートの確認用</small></button></div>
    </div>
   </details>
-
-  <div class="v4-credit"><span>PLANNED / DESIGNED / DEVELOPED IN-HOUSE</span><b>企画・設計・開発　日本建設株式会社 東京支店 営業部 伊藤 絃</b><small>実務で感じた課題を起点に、一から内製した業務改善ツール</small></div>
+  <div class="v4-credit"><b>企画・設計・開発　日本建設株式会社 東京支店 営業部 伊藤 絃</b></div>
  </div>`;
  s.style.display="";s.classList.remove("hide");
  requestAnimationFrame(()=>s.classList.add("ready"));
@@ -4868,11 +4440,6 @@ window.rotateCobjGroup=(deg)=>{
  pts.forEach(o=>{const dx=numv(o.x,0)-cx,dz=numv(o.z,0)-cz;o.x=+(cx+dx*cc+dz*ss).toFixed(2);o.z=+(cz-dx*ss+dz*cc).toFixed(2);o.ry=+((((numv(o.ry,0)+deg)%360)+360)%360).toFixed(0);});
  rebuild();renderSelCard(true);renderPanel();
 };
-window.groupVisibleTemp=()=>{
- const a=[];(U.cobj||[]).forEach((o,i)=>{if(o&&o.type!=="obstacle"&&cobjVisibleInPhase(o,U.tw.mode))a.push(i);});
- U._cobjGroup=a;rebuild();renderSelCard(true);renderPanel();
- toast(a.length?"この工程の仮設 "+a.length+"個をグループ選択しました。":"この工程にグループ化できる仮設物がありません。",a.length?"ok":"err");
-};
 
 // v62 — inspector coordinate adapter. UI inputs use model-global metres;
 // the existing model data keys, save schema and drawing logic remain unchanged.
@@ -5111,7 +4678,6 @@ function renderPill(){
 }
 window.renderPill=renderPill;
 // 閲覧／編集モード（簡易モードのみ有効。起動時は閲覧）
-window.toggleEditMode=(v)=>{U._mEdit=(v==null)?!U._mEdit:!!v;if(!U._mEdit){U.sel=null;renderSelCard();}renderMobile();toast(U._mEdit?"✏ 編集モード：物をドラッグで移動、Ctrl／2本指なしでも回転はシートから":"🔒 閲覧モード：ドラッグは視点回転だけ");};
 // 画面表示のリセット（視点・ズーム・シート・選択・道具バー位置。iOSの自動ズームも解除）
 window.resetDisplay=()=>{
  closeSheet(); U.sel=null; U.polyInput={on:false,pts:[],target:null}; U.calib={on:false,a:null,b:null}; if(U.under)U.under._crop=null;
@@ -5142,19 +4708,6 @@ window.openSheet=(k)=>{
 // 仮設シート用：指定タイプの車両を1台だけON/OFF、移動・回転
 function _cobjIdx(type){let last=-1;(U.cobj||[]).forEach((c,i)=>{if(c.type===type&&cobjVisibleInPhase(c,U.tw.mode))last=i;});return last;}
 window.mToggleCO=(type,size)=>{const i=_cobjIdx(type);if(i>=0){snapshot();U.cobj.splice(i,1);U.sel=null;_selCamBase=null;_selCamKey=null;rebuild();renderPanel();}else{addCO(type);const k=U.cobj.length-1;if(size&&U.cobj[k]){const sz=cobjSize(type,size);if(sz){U.cobj[k].size=size;U.cobj[k].w=sz.w;U.cobj[k].d=sz.d;U.cobj[k].h=sz.h;}}rebuild();}renderMobile();};
-window.mDockSelectCO=(type,size)=>{
- let i=_cobjIdx(type);
- if(i<0){
-  addCO(type);i=U.cobj.length-1;
-  if(size&&U.cobj[i]){const sz=cobjSize(type,size);if(sz){U.cobj[i].size=size;U.cobj[i].w=sz.w;U.cobj[i].d=sz.d;U.cobj[i].h=sz.h;}}
- }
- if(i>=0){U.sel="co:"+i;U._mEdit=true;rebuild();focusSelectionCamera("co:"+i,{duration:240});renderPanel();renderMobile();}
-};
-window.mDockPowerCO=(type,size)=>{
- const i=_cobjIdx(type);
- if(i>=0){snapshot();U.cobj.splice(i,1);const sk=String(U.sel||"");if(sk==="co:"+i)U.sel=null;else if(sk.startsWith("co:")){const si=+sk.slice(3);if(si>i)U.sel="co:"+(si-1);}_selCamBase=null;_selCamKey=null;rebuild();renderPanel();renderMobile();return;}
- mDockSelectCO(type,size);
-};
 window.mDockCrane=(power)=>{
  if(power===false){if(U.tw.crane){S("tw.crane",false);}if(U.sel==="crane")U.sel=null;renderMobile();return;}
  if(!U.tw.crane)S("tw.crane",true);
@@ -5165,18 +4718,8 @@ window.mDockFence=(power)=>{
  if(!U.tw.fence)S("tw.fence",true);
  U.sel="fence";U._mEdit=true;rebuild();renderPanel();renderMobile();
 };
-window.mDockEV=(power)=>{
- if(power===false){if(U.tw.ev)S("tw.ev",false);if(U.sel==="ev")U.sel=null;renderMobile();return;}
- if(!U.tw.ev)S("tw.ev",true);
- U.sel="ev";U._mEdit=true;rebuild();focusSelectionCamera("ev",{duration:240});renderPanel();renderMobile();
-};
 window.mDockScaffold=()=>{S("tw.scaffold",!U.tw.scaffold);renderMobile();};
-window.mDockAddTower=()=>{addTowerCrane("JCL015");U._mEdit=true;renderMobile();};
-window.mDockAddSafety=()=>{addCO("safepath");const i=U.cobj.length-1;U._mEdit=true;if(i>=0){U.sel="co:"+i;focusSelectionCamera(U.sel,{duration:220});}renderMobile();};
 
-window.mMoveCO=(type,dx,dz)=>{const i=_cobjIdx(type);if(i<0)return;snapshot("mco."+type);U.cobj[i].x=+(numv(U.cobj[i].x,0)+dx).toFixed(1);U.cobj[i].z=+(numv(U.cobj[i].z,0)+dz).toFixed(1);U.sel="co:"+i;rebuildThrottled();};
-window.mRotCO=(type,d)=>{const i=_cobjIdx(type);if(i<0)return;snapshot("mcor."+type);U.cobj[i].ry=((numv(U.cobj[i].ry,0)+d)%360+360)%360;U.sel="co:"+i;rebuildThrottled();};
-window.mCrane=(k,d)=>{snapshot("mcrane."+k);if(k==="x")U.tw.craneX=+(numv(U.tw.craneX,16)+d).toFixed(1);if(k==="z")U.tw.craneZ=+(numv(U.tw.craneZ,0)+d).toFixed(1);if(k==="r")U.tw.craneRot=((numv(U.tw.craneRot,0)+d)%360+360)%360;rebuildThrottled();};
 // かんたん案件作成（スマホ）
 window.quickCreate=()=>{
  const g=(id)=>document.getElementById(id);const v=(id,fb)=>{const e=g(id);const n=parseFloat(e&&e.value);return isFinite(n)&&n>0?n:fb;};
@@ -5411,6 +4954,7 @@ window.togglePresent=()=>{
   x.style.display="";
   toast("プレゼン表示：画面をドラッグで回転、ホイールで拡大。Escで戻る");
  }else if(x){x.style.display="none";}
+ if(window.FLOW&&FLOW.on){if(on){camera.clearViewOffset();U.sel=null;rebuild();}else renderFlow(true);}
  if(typeof renderPill==="function")renderPill(); setTimeout(resize,50);
 };
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&document.body.classList.contains("present"))window.togglePresent();});
@@ -5435,7 +4979,7 @@ function renderBar(){
   <button class="btn" onclick="saveProjectJSON()" title="案件を保存（暗号化可）">保存</button>
   <button class="btn" onclick="document.getElementById('json-file').click()" title="保存した案件を開く">読込</button>
   <input type="file" id="json-file" accept=".json,.bsjson" style="display:none" onchange="loadProjectJSON(this.files[0]); this.value=''">
-  <button class="btn primary" onclick="exportSheet()" title="判定・諸元・画像・注記をA4横1枚にまとめて出力（印刷→PDF可）">検討シート</button>
+  <button class="btn primary" onclick="exportSheet()" title="要点1枚＋詳細をA4横で出力（印刷→PDF可）">検討シート</button>
   ${mn("出力",[
     {label:"PNG画像を保存",fn:"savePNG()"},
     {label:"IFC出力（GLOOBE等のBIMへ）",fn:"exportIFC()"},
@@ -5451,7 +4995,7 @@ const _renderBarOrig=renderBar; renderBar=function(){_renderBarOrig();renderTool
   const t=e.target.closest("button,#subtabs div,#tabgroups .tg,.obj-row,.pc-flow button,.ly-row");
   // UI1: 中央寄せに transform を使う要素（チュートリアルの頂点・スキップ）は押下演出で位置がずれ、
   //      pointerup が3D画面側に落ちてクリックが成立しないため対象外にする
-  if(!t||t.disabled||t.matches(".rt-trace-dot,.rt-skip"))return;t.classList.remove("ui-action-fire");void t.offsetWidth;t.classList.add("ui-action-fire");setTimeout(()=>t.classList.remove("ui-action-fire"),210);
+  if(!t||t.disabled||t.matches("#tut-dots button"))return;t.classList.remove("ui-action-fire");void t.offsetWidth;t.classList.add("ui-action-fire");setTimeout(()=>t.classList.remove("ui-action-fire"),210);
  },{passive:true});
 })();
 
