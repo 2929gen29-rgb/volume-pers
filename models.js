@@ -50,6 +50,7 @@ function kit(ctx){
  return {L,mat,box,cyl,rod,lattice,ring,rect,hook};
 }
 
+window.modelKit=kit;
 /* ───────── 寸法計算（モデルとパネル表示で共用） ───────── */
 function roughGeo(c,sz,w,d,h){
  const tyR=nv(sz.tyreR,clamp(h*.19,.5,.75)), deckTop=tyR*2+.12;
@@ -161,29 +162,14 @@ function buildRough(cg,c,sz,ctx,K){
 }
 
 /* ───────── トラック共通（キャブ・シャーシ・タイヤ） ───────── */
-function truckBase(cg,w,d,K,o){
- const cabC=K.mat(o.cab),Dk=K.mat(0x262B31),Ty=K.mat(0x1A1D21),Rim=K.mat(0xB7BEC7),Gl=K.mat(0x2C4760,{transparent:true,opacity:.86}),Wh=K.mat(0xF2F4F6),Rd=K.mat(0xC8372D);
- const tyR=o.tyR||.5,track=w*.8,cabL=o.cabL||1.9,cabH=o.cabH||2.0,cabY=tyR*1.65;
- K.box(cg,w*.5,.3,d*.9,0,tyR+.12,0,Dk);
- K.box(cg,w*.97,cabH,cabL,0,cabY+cabH/2,-d/2+cabL/2+.05,cabC);
- K.box(cg,w*.86,cabH*.36,.04,0,cabY+cabH*.66,-d/2+.03,Gl);
- [-1,1].forEach(sx=>{K.box(cg,.04,cabH*.3,cabL*.45,sx*(w*.485+.01),cabY+cabH*.68,-d/2+cabL*.35,Gl);
-  K.box(cg,.06,.42,.12,sx*(w/2+.16),cabY+cabH*.6,-d/2+.25,Dk);
-  K.box(cg,.2,.12,.04,sx*w*.36,cabY+.25,-d/2+.03,Wh);});
- K.box(cg,w*.6,cabH*.22,.04,0,cabY+cabH*.2,-d/2+.03,Dk); // グリル
- K.box(cg,w*.98,.24,.2,0,tyR+.05,-d/2+.1,Dk);           // バンパー
- [-1,1].forEach(sx=>K.box(cg,.14,.1,.04,sx*w*.4,tyR+.35,d/2+.01,Rd));
- const fz=-d/2+cabL*.55;const rear=o.rearAxles||1,rz=d/2-(o.rearOH||1.5);
- const axZ=[fz];if(o.frontAxles===2)axZ.push(fz+1.35);for(let i=0;i<rear;i++)axZ.push(rz-i*1.3);
- axZ.forEach(z=>[-1,1].forEach(sx=>{const x=sx*track/2;K.cyl(cg,tyR,tyR,.32,18,x,tyR,z,Ty,"x");K.cyl(cg,tyR*.55,tyR*.55,.34,12,x,tyR,z,Rim,"x");}));
- return {tyR,cabL,deckY:tyR*2+.1};
-}
+// キャブ・シャーシ・タイヤは fleet.js の生コン車などと共通
+function truckBase(cg,w,d,ctx,o){return window.fleetTruckBase(cg,w,d,ctx,o);}
 
 /* ───────── コンクリートポンプ車（屈折ブーム） ───────── */
 function buildPump(cg,c,sz,ctx,K){
  const {w,d,warn}=ctx,h=nv(sz.h,3.5),G=pumpGeo(c,sz,w,d,h);
  const B=K.mat(warn?0xD64545:0x4F7CC4),B2=K.mat(warn?0xB83A3A:0x3E68AC),Dk=K.mat(0x262B31),St=K.mat(0xD3D8DE),Gy=K.mat(0x7A8592),Wh=K.mat(0xF2F4F6);
- const T=truckBase(cg,w,d,K,{cab:0xF2F4F6,rearAxles:d>9.4?2:1,frontAxles:d>11?2:1,rearOH:1.6});
+ const T=truckBase(cg,w,d,ctx,{cab:0xF2F4F6,rearAxles:d>9.4?2:1,frontAxles:d>11?2:1,rearOH:1.6});
  // 架装：ボックス・水タンク・ホッパー
  K.box(cg,w*.92,1.0,d-T.cabL-3.0,0,T.deckY+.5,(-d/2+T.cabL+1.4+d/2-1.6)/2,B2);
  K.cyl(cg,.42,.42,w*.85,14,0,T.deckY+1.25,d*.05,St,"x");

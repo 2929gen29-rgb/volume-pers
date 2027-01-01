@@ -10,6 +10,7 @@ https://2929gen29-rgb.github.io/volume-pers/
 | flow.js | 本体の画面。案件→地図→図面→重ねる→なぞる→仮設→検討 の7ステップ |
 | pages.js | 各ステップの上部タブの中身 |
 | models.js | 重機・仮設のカタログ寸法モデル、建物の外壁（面ごとの種類） |
+| fleet.js | 生コン車・ダンプ・移動式クレーン・高所作業車・一般車・道具の詳細モデルと寸法。種類を足すときはここに寸法と形、sandbox.js の `MINI` に名前を足し、minis.webp を撮り直す |
 | sandbox.js | 仮設ステップの置く画面（サンドボックス）。絵は minis.webp（3Dモデルから撮影） |
 | sheet.js | 検討シート（A4横2枚） |
 | tutorial.js | 体験チュートリアル |

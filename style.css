@@ -2367,6 +2367,7 @@ body.flow-guide #flowpanel .ck-sum{grid-template-columns:repeat(3,minmax(0,1fr))
 body.flow-guide #flowbar .fs{pointer-events:none}
 #tut-dots{position:fixed;inset:0;z-index:20;pointer-events:none}
 #tut-dots svg{position:absolute;inset:0;width:100%;height:100%}#tut-dots polyline{fill:none;stroke:#1F5FD6;stroke-width:4;stroke-linejoin:round}
+#tut-dots button,.sb-grip{transition:background .16s,box-shadow .16s}
 #tut-dots button{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;border:3px solid #fff;background:#8FA3BF;color:#fff;font:700 16px "IBM Plex Mono",monospace;box-shadow:0 2px 10px rgba(19,33,58,.35);padding:0}
 #tut-dots button.done{background:#3E9A6E}
 #tut-dots button.now{background:#1F5FD6;pointer-events:auto;cursor:pointer;animation:tutPulse 1.4s ease-out infinite}

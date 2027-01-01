@@ -8,10 +8,11 @@ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">
 const rad=d=>d*Math.PI/180,deg=r=>((r*180/Math.PI)%360+360)%360;
 /* i = minis.webp の何番目か。画像は同じ3Dモデルを撮ったもの */
 const MINI=[
- ["lift","揚重",[["towercrane","JCL015_H","タワークレーン"],["rough","25t","ラフター 25t"],["rough","13t","ラフター 13t"],["lsev","h20","ロングスパンEV"],["komalift","h16","コマリフト"]]],
- ["car","車両",[["mixer","8t","生コン車"],["mixer","10t","生コン車 大型"],["pump","m4t","ポンプ車"],["truck","4t","ダンプ 4t"],["truck","10t","ダンプ 10t"],["truck","semi","トレーラー"],["backhoe","02","バックホウ 0.28"],["backhoe","045","バックホウ 0.45"],["found","bg","杭打機"]]],
+ ["lift","揚重",[["towercrane","JCL015_H","タワークレーン"],["rough","25t","ラフター 25t"],["rough","13t","ラフター 13t"],["rough","50t","ラフター 50t"],["mcrane","crawler55","クローラークレーン"],["mcrane","unic4","クレーン付き4t車"],["mcrane","kani3","かにクレーン"],["aerial","truck27","高所作業車 27m"],["aerial","scissor8","シザーリフト 8m"],["lsev","h20","ロングスパンEV"],["komalift","h16","コマリフト"]]],
+ ["car","車両",[["mixer","8t","生コン車"],["mixer","10t","生コン車 大型"],["pump","m4t","ポンプ車"],["truck","4t","ダンプ 4t"],["truck","10t","ダンプ 10t"],["truck","semi","トレーラー"],["works","flat","平ボディ"],["works","fork","フォークリフト"],["works","loader","ホイールローダー"],["works","roller","振動ローラー"],["backhoe","02","バックホウ 0.28"],["backhoe","045","バックホウ 0.45"],["found","bg","杭打機"]]],
  ["temp","仮設",[["fence","","仮囲い"],["scaffold","","足場"],["asagao","p20","朝顔"],["stage","s","乗入れ構台"],["temp","gate","ゲート"],["temp","hut","詰所"],["temp","plate","敷鉄板"],["safepath","6m","安全通路"],["guard","std","警備員"]]],
- ["env","まわり",[["nb","","隣の建物"],["obstacle","tree","街路樹"],["obstacle","powerline","架線"],["obstacle","signal","信号・標識"],["obstacle","padmount","地上トランス"]]],
+ ["gear","道具",[["gear","cone","カラーコーン"],["gear","barricade","バリケード"],["gear","sign","工事看板"],["gear","light","投光機"],["gear","genset","発電機"],["gear","toilet","仮設トイレ"],["gear","rebar","鉄筋の束"],["gear","hbeam","鉄骨"],["gear","form","型枠パネル"],["gear","rack","足場材ラック"],["gear","flecon","フレコン"],["gear","bin","産廃コンテナ"],["gear","bucket","生コンバケット"]]],
+ ["env","まわり",[["nb","","隣の建物"],["obstacle","tree","街路樹"],["obstacle","powerline","架線"],["obstacle","signal","信号・標識"],["obstacle","padmount","地上トランス"],["general","car","乗用車"],["general","van","ワンボックス"],["general","bus","路線バス"],["general","ladder","消防はしご車"]]],
 ];
 const LIST=MINI.flatMap(g=>g[2]);window.SANDBOX_LIST=LIST;
 const COLS=7,ROWS=Math.ceil(LIST.length/COLS);
@@ -55,8 +56,8 @@ const gp=(x,y)=>groundPoint({clientX:x,clientY:y});
 const trayTop=()=>{const t=$("#sb-tray");return t?t.getBoundingClientRect().top:innerHeight;};
 
 /* ── 重なり ── */
-const CARS={rough:1,mixer:1,pump:1,truck:1,backhoe:1,found:1};
-const SOLID=Object.assign({towercrane:1,lsev:1,komalift:1},CARS),isSolid=c=>SOLID[c.type]||(c.type==="temp"&&c.size==="hut")||(c.type==="obstacle"&&!/manhole|powerline/.test(c.size));
+const CARS={mcrane:1,aerial:1,works:1,general:1,rough:1,mixer:1,pump:1,truck:1,backhoe:1,found:1};
+const SOLID=Object.assign({towercrane:1,lsev:1,komalift:1},CARS),isSolid=c=>SOLID[c.type]||(c.type==="gear"&&!cobjIsSmall(c))||(c.type==="temp"&&c.size==="hut")||(c.type==="obstacle"&&!/manhole|powerline/.test(c.size));
 function quad(o){const w=posv(o.w,2)/2,d=posv(o.d,2)/2,a=rad(numv(o.ry,0)),c=Math.cos(a),s=Math.sin(a);return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([x,z])=>({x:numv(o.x,0)+x*c+z*s,z:numv(o.z,0)-x*s+z*c}));}
 const inside=(P,p)=>{let r=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)r=!r;}return r;};
 const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
@@ -173,8 +174,9 @@ window.sbTap=i=>{
 const area=()=>({l:0,r:innerWidth,t:100,b:trayTop()});
 
 /* ── 回す・ブームを引っ張る（選んだ物のまわりに出る2つのつまみ） ── */
-const PV=c=>{const z=c.type==="rough"?posv(c.d,11)*.05:c.type==="pump"?-posv(c.d,9.8)/2+2.55:0,a=rad(numv(c.ry,0));return {x:numv(c.x,0)+z*Math.sin(a),z:numv(c.z,0)+z*Math.cos(a)};};
+const PV=c=>{const z=c.type==="mcrane"||c.type==="aerial"?fleetPivot(c):c.type==="rough"?posv(c.d,11)*.05:c.type==="pump"?-posv(c.d,9.8)/2+2.55:0,a=rad(numv(c.ry,0));return {x:numv(c.x,0)+z*Math.sin(a),z:numv(c.z,0)+z*Math.cos(a)};};
 const TIP={rough:{k:"boomRy",f:(x,z)=>Math.atan2(-x,-z),p:[["boomPct",0,100],["boomAngle",0,82]]},backhoe:{k:"boomRy",f:(x,z)=>Math.atan2(-x,-z),p:[["armPct",0,100],["boomAngle",-20,60]]},pump:{k:"boomRy",f:(x,z)=>Math.atan2(x,z),p:[["boomPct",0,100],["boomAngle",0,90]]},towercrane:{k:"jibRy",f:(x,z)=>Math.atan2(-z,x),p:[["jibAng",15,80]]}};
+TIP.mcrane=TIP.rough;TIP.aerial={k:"boomRy",f:TIP.rough.f,p:[["boomPct",0,100],["boomAngle",-12,80]]};
 const spinable=k=>{const c=obj(k);return c&&!["asagao","towercrane","guard"].includes(c.type);};
 function tipPos(c){const T=TIP[c.type];if(!T)return null;const r=cobjReach(c);if(!r)return null;const p=PV(c),a=rad(numv(c.ry,0)+numv(c[T.k],0)),d=c.type==="pump"?[Math.sin(a),Math.cos(a)]:c.type==="towercrane"?[Math.cos(a),-Math.sin(a)]:[-Math.sin(a),-Math.cos(a)];return {x:p.x+d[0]*r.reach,z:p.z+d[1]*r.reach,r:r.reach,max:r.max};}
 function aim(c,x,z){
@@ -225,7 +227,7 @@ function ui(){
  setHtml("sb-side",`<button onclick="sbView()">${top?"立体":"真上"}</button><button aria-label="左へ回り込む" onclick="sbTurn(-1)">${svg(ic.turnL)}</button><button aria-label="右へ回り込む" onclick="sbTurn(1)">${svg(ic.turnR)}</button><button aria-label="くわしい設定" onclick="flowSub('phase')">${svg(ic.more)}</button><button onclick="sbClear()">全部<br>片付け</button>`);
  setHtml("sb-act",c&&!hold&&!S.open?`<b>${E(nameOf(k))}</b><button onclick="sbDup()">複製</button>${k.startsWith("co:")?'<button onclick="sbCard(true)">調整</button>':""}<button class="del" onclick="sbDel()">片付ける</button>`:"");
  setHtml("sb-card",c&&S.open&&k.startsWith("co:")?flowSelCard():"");
- const say=S.news&&!hold?`<div class="${S.news.lv}"><em>${{ng:"要検討",warn:"注意",ok:"OK"}[S.news.lv]}</em><b>${E(S.news.t)}</b><span>${E(S.news.v)}</span></div>`:hold?(act.over?"":`<div>離すと置きます。トレイに戻すと片付きます</div>`):S.tip&&!c?"<div>下のミニチュアを上へ引き出して置きます。押すだけでも置けます</div>":c&&TIP[c.type]&&!S.aimed?"<div>青い丸を引っ張ると、ブームが動きます</div>":"";
+ const say=S.news&&!hold?`<div class="${S.news.lv}"><em>${{ng:"要検討",warn:"注意",ok:"OK"}[S.news.lv]}</em><b>${E(S.news.t)}</b><span>${E(S.news.v)}</span></div>`:hold?(act.over?"":`<div>離すと置きます。トレイに戻すと片付きます</div>`):S.tip&&!c?"<div>下のミニチュアを上へ引き出して置きます。押すだけでも置けます</div>":c&&tipPos(c)&&!S.aimed?"<div>青い丸を引っ張ると、ブームが動きます</div>":"";
  setHtml("sb-say",say);
 }
 window.sbUi=()=>{if(active()&&!S.base)judge();ui();};

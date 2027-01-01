@@ -349,7 +349,7 @@ window.flowParam=(key,v,el)=>{
  const o=el&&el.parentElement&&el.parentElement.querySelector("output");if(o){const st=+el.step;o.textContent=(+v).toFixed(st<1?1:0)+(/^(h|elev|w|d)$/.test(key)?" m":/Ry|Ang|^ang$/.test(key)?"°":"%");}
  const c=U.cobj&&U.cobj[i];
  const rc=c&&typeof cobjReach==="function"?cobjReach(c):null,re=document.getElementById("fpReach");if(rc&&re)re.innerHTML=reachLine(c,rc);
- const le=document.getElementById("fpLen");if(le&&rc&&c.type==="rough")le.textContent=`（${rc.len.toFixed(1)}m）`;
+ const le=document.getElementById("fpLen");if(le&&rc&&rc.len&&c.type!=="pump"&&c.type!=="towercrane")le.textContent=`（${rc.len.toFixed(1)}m）`;
 };
 window.flowPhase=(m)=>{
  if(m==="plan"&&(U.cobj||[]).length)FLOW.err="";
@@ -477,13 +477,15 @@ window.flowSelCard=()=>{
    let mech="";
    const rc=typeof cobjReach==="function"?cobjReach(c):null;
    const reachTxt=rc?`<div class="fp-reach" id="fpReach">${reachLine(c,rc)}</div>`:"";
-   if(c.type==="rough"){
+   if(c.type==="rough"||c.type==="mcrane"||(c.type==="aerial"&&rc)){
     const bp=numv(c.boomPct,55),bl=(szNow.boomMin!=null&&szNow.boomMax!=null)?(szNow.boomMin+(szNow.boomMax-szNow.boomMin)*bp/100):null;
     mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
      ${sl("ブームを伸ばす"+(bl!=null?`<em id="fpLen">（${bl.toFixed(1)}m）</em>`:""),"boomPct",bp,0,100,1,"%")}
      ${sl("起伏（ブーム角度）","boomAngle",numv(c.boomAngle,42),numv(szNow.angMin,0),numv(szNow.angMax,80),1,"°")}
-     ${sl("アウトリガー張出し"+(szNow.out?`（最大${szNow.out}m）`:""),"outPct",numv(c.outPct,70),0,100,5,"%")}</div>`;
+     ${c.type!=="rough"&&!szNow.out?"":sl("アウトリガー張出し"+(szNow.out?`（最大${szNow.out}m）`:""),"outPct",numv(c.outPct,70),0,100,5,"%")}</div>`;
+   }else if(c.type==="aerial"){
+    mech=`<div class="fp-mech"><small>動かす</small>${sl("作業床の高さ","boomPct",numv(c.boomPct,60),0,100,1,"%")}</div>`;
    }else if(c.type==="pump"){
     mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
@@ -529,7 +531,7 @@ function phaseHtml(label){
 }
 /* ───────── 7 検討：判定を確かめる→3Dで見る→直す→出力 ───────── */
 const LV={ng:{n:"要検討",o:0},warn:{n:"注意",o:1},ok:{n:"OK",o:2},na:{n:"—",o:3}};
-const MECH={rough:1,towercrane:1,pump:1,backhoe:1};
+const MECH={rough:1,mcrane:1,aerial:1,towercrane:1,pump:1,backhoe:1};
 function checkList(){
  let cs=[];try{cs=(collectChecks()||[]).filter(Boolean);}catch(e){}
  return cs.map((c,i)=>Object.assign({i},c)).sort((a,b)=>(LV[a.lv]||LV.na).o-(LV[b.lv]||LV.na).o);

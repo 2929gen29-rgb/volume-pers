@@ -1549,7 +1549,7 @@ function rebuild(){
   let warn=false;
   if(walkZone){const cb=aabb(numv(c.x,0),numv(c.z,0),w,d,ry);
    const wb={x0:walkZone.x-walkZone.w/2,x1:walkZone.x+walkZone.w/2,z0:walkZone.z-walkZone.d/2,z1:walkZone.z+walkZone.d/2};
-   if(c.type!=="walkzone"&&c.type!=="safepath"&&overlap(cb,wb))warn=true;}
+   if(c.type!=="walkzone"&&c.type!=="safepath"&&!(window.cobjIsSmall&&cobjIsSmall(c))&&overlap(cb,wb))warn=true;}
   c._warn=warn;
   const cg=new THREE.Group(); cg.userData.dragKey="co:"+i; cg.userData.cobjType=c.type;
   const grouped=cobjInGroup(i);
@@ -2868,6 +2868,7 @@ function newCO(type,size,x,z){
  const t=COBJ_TYPES[type],sz=cobjSize(type,size)||t.sizes[0],hd=U.snap!==false?nearestRoadHeading(x,z):null;
  const o={type,size:sz.key,x:+(+x).toFixed(2),z:+(+z).toFixed(2),w:sz.w,d:sz.d,h:sz.h,ry:hd!=null?hd:0,phase:type==="pileaux"?"pile":U.tw.mode};
  if(type==="rough")Object.assign(o,{boomPct:55,boomAngle:42,boomRy:0,outPct:70});
+ Object.assign(o,window.cobjDefaults?cobjDefaults(type,sz.key):null);
  if(type==="pump")Object.assign(o,{boomPct:62,boomAngle:48,boomRy:0,outPct:85});
  if(type==="towercrane"){const s=craneSpec(sz.key)||{};Object.assign(o,{jibRy:0,jibAng:30,ry:0,h:s.selfH||sz.h});}
  if(type==="lsev")o.carPct=45;
@@ -3334,10 +3335,10 @@ function renderPanel(){
  }
  if(U.tab==="施工/CAD"){
   const COBJ_CATS=[
-    {key:"heavy",code:"01",name:"重機・クレーン",sub:"揚重・掘削",keys:["towercrane","rough","backhoe","found"]},
+    {key:"heavy",code:"01",name:"重機・クレーン",sub:"揚重・掘削",keys:["towercrane","rough","mcrane","aerial","backhoe","found"]},
     {key:"pile",code:"02",name:"杭工事",sub:"水槽・安定液・プラント",keys:["found","pileaux"]},
-    {key:"vehicle",code:"03",name:"車両",sub:"生コン・ポンプ・搬入",keys:["mixer","pump","truck"]},
-    {key:"temp",code:"04",name:"仮設設備",sub:"EV・朝顔・構台",keys:["safepath","stage","lsev","komalift","temp"]},
+    {key:"vehicle",code:"03",name:"車両",sub:"生コン・ポンプ・搬入",keys:["mixer","pump","truck","works","general"]},
+    {key:"temp",code:"04",name:"仮設設備",sub:"EV・朝顔・構台",keys:["safepath","stage","lsev","komalift","temp","gear"]},
     {key:"safety",code:"05",name:"安全・支障物",sub:"警備・歩行帯・現地物",keys:["guard","walkzone","obstacle"]}
   ];
   if(!window.__bimgenCobjCat||!COBJ_CATS.some(c=>c.key===window.__bimgenCobjCat))window.__bimgenCobjCat="heavy";
@@ -4228,7 +4229,7 @@ window.openStart=()=>{
 
 // ───── レイヤー / 表示・編集スコープ ─────
 const LAYER_DEFAULTS={site:true,building:true,nbs:true,fence:true,scaffold:true,crane:true,vehicles:true,tempobj:true,safety:true,obstacles:true,annot:true,sub:true,roads:true,under:true,cobj:true};
-const _VEHICLE_TYPES=new Set(["mixer","pump","truck","rough","backhoe","found"]);
+const _VEHICLE_TYPES=new Set(["mixer","pump","truck","rough","backhoe","found","mcrane","aerial","works","general"]);
 const _TEMP_TYPES=new Set(["stage","lsev","komalift","temp","pileaux"]);
 const _SAFETY_TYPES=new Set(["guard","walkzone","safepath"]);
 const LAYER_DEF=[
@@ -4910,10 +4911,10 @@ function renderMobile(){
    <div class="ms-h">表示するもの</div><div class="ms-list">${LAYER_DEF.map(d=>`<label class="ms-chk"><input type="checkbox" ${(U.layers||{})[d[0]]!==false?"checked":""} onchange="toggleLayer('${d[0]}',this.checked);renderMobile()"><span>${d[1]}</span></label>`).join("")}</div>`;
  }else if(_sheet==="catalog"){title="配置・重機";
   const CATS=[
-   ["重機",["towercrane","rough","backhoe","found"]],
+   ["重機",["towercrane","rough","mcrane","aerial","backhoe","found"]],
    ["杭工事",["found","pileaux"]],
-   ["車両",["mixer","pump","truck"]],
-   ["仮設",["safepath","stage","lsev","komalift","temp"]],
+   ["車両",["mixer","pump","truck","works","general"]],
+   ["仮設",["safepath","stage","lsev","komalift","temp","gear"]],
    ["安全",["guard","walkzone","obstacle"]]
   ];
   h=`<div class="ms-note">ここから追加 → 3D上で選択 → OBJECT CONTROLで移動・回転。工程ごとに配置物は分かれます。</div>`
