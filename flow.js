@@ -496,8 +496,8 @@ window.flowSelCard=()=>{
     const sp=typeof craneSpec==="function"?craneSpec(c.size):{};
     mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("ジブ旋回","jibRy",((numv(c.jibRy,0)%360)+360)%360,0,359,1,"°")}
-     ${sp.mast==="mini"?"":sl("ジブ起伏（角度）","jibAng",numv(c.jibAng,30),15,80,1,"°")}
-     ${sl("設置高さ","h",numv(c.h,sp.selfH||20),sp.selfH||10,sp.maxInstallH||51,.5," m")}</div>`;
+     ${sp.mast==="mini"&&!sp.k?"":sl("ジブ起伏（角度）","jibAng",numv(c.jibAng,30),15,80,1,"°")}
+     ${sl("設置高さ","h",numv(c.h,sp.selfH||20),sp.minH||sp.selfH||10,sp.maxInstallH||51,.5," m")}</div>`;
    }else if(c.type==="backhoe"){
     mech=`<div class="fp-mech"><small>動かす</small>${reachTxt}
      ${sl("旋回","boomRy",((numv(c.boomRy,0)%360)+360)%360,0,359,1,"°")}
@@ -630,7 +630,8 @@ function liftChecks(){
   if(R>0){const ins=inPoly(P,x,z),ed=edgeDist(P,x,z),over=ins?R-ed:R+ed;
    if(over>.3)out.push({cat:"揚重",label:`${nm} 旋回範囲`,val:`半径${R.toFixed(1)}m・敷地外へ最大${over.toFixed(1)}m`,lv:"warn",note:c.type==="towercrane"?"ジブが隣地・道路の上空を通過→隣地上空の承諾・旋回制限装置の検討":"敷地外の上空を旋回→吊り荷の通過範囲・立入禁止範囲を確認",ref});}
   if(c.type==="towercrane"){const sp=craneSpec(c.size)||{},bh=posv(U.p.height,0),foot=posv(c.h,sp.selfH||20)+1.1;
-   if(bh>0&&U.tw.mode!=="plan"){const gap=foot-bh;out.push({cat:"揚重",label:"タワークレーンと建物の高さ",val:`ジブ根元 ${foot.toFixed(1)}m / 建物 ${bh.toFixed(1)}m`,lv:gap<0?"ng":gap<3?"warn":"ok",note:gap<0?"建物の方が高い→設置高さを上げる（最大"+(sp.maxInstallH||"-")+"m）・クライミング計画":gap<3?"建物最上部との離隔が3m未満":"離隔あり",ref});}}
+   if(bh>0&&U.tw.mode!=="plan"){const gap=foot-bh;out.push({cat:"揚重",label:"タワークレーンと建物の高さ",val:`ジブ根元 ${foot.toFixed(1)}m / 建物 ${bh.toFixed(1)}m`,lv:gap<0?"ng":gap<3?"warn":"ok",note:gap<0?"建物の方が高い→設置高さを上げる（最大"+(sp.maxInstallH||"-")+"m）・クライミング計画":gap<3?"建物最上部との離隔が3m未満":"離隔あり",ref});}
+   const hh=posv(c.h,0);if(sp.selfH&&hh>sp.selfH+.05)out.push({cat:"揚重",label:"タワークレーンの自立高さ",val:`設置 ${hh.toFixed(1)}m / 控えなしは ${sp.selfH}mまで`,lv:sp.maxInstallH&&hh>sp.maxInstallH+.05?"ng":"warn",note:"自立高さを超える→建物への控え（壁つなぎ）の位置と強度を検討",ref});}
  });
  return out;
 }

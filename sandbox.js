@@ -8,15 +8,17 @@ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">
 const rad=d=>d*Math.PI/180,deg=r=>((r*180/Math.PI)%360+360)%360;
 /* i = minis.webp の何番目か。画像は同じ3Dモデルを撮ったもの */
 const MINI=[
- ["lift","揚重",[["towercrane","JCL015_H","タワークレーン"],["rough","25t","ラフター 25t"],["rough","13t","ラフター 13t"],["rough","50t","ラフター 50t"],["mcrane","crawler55","クローラークレーン"],["mcrane","unic4","クレーン付き4t車"],["mcrane","kani3","かにクレーン"],["aerial","truck27","高所作業車 27m"],["aerial","scissor8","シザーリフト 8m"],["lsev","h20","ロングスパンEV"],["komalift","h16","コマリフト"]]],
- ["car","車両",[["mixer","8t","生コン車"],["mixer","10t","生コン車 大型"],["pump","m4t","ポンプ車"],["truck","4t","ダンプ 4t"],["truck","10t","ダンプ 10t"],["truck","semi","トレーラー"],["works","flat","平ボディ"],["works","fork","フォークリフト"],["works","loader","ホイールローダー"],["works","roller","振動ローラー"],["backhoe","02","バックホウ 0.28"],["backhoe","045","バックホウ 0.45"],["found","bg","杭打機"]]],
- ["temp","仮設",[["fence","","仮囲い"],["scaffold","","足場"],["asagao","p20","朝顔"],["stage","s","乗入れ構台"],["temp","gate","ゲート"],["temp","hut","詰所"],["temp","plate","敷鉄板"],["safepath","6m","安全通路"],["guard","std","警備員"]]],
+ ["tower","タワー",[["towercrane","JCL015_H","JCL015 自立"],["towercrane","LC1000_7","LC-1000 7m"],["towercrane","LC1000_10","LC-1000 10m"],["towercrane","JCL008C_H","JCL008C 10m"],["towercrane","JCL010_H","JCL010 10m"],["towercrane","JCL012C_H","JCL012C 12m"],["towercrane","JCL07175_H","JCL07175 17m"],["towercrane","JCL021_H","JCL021C 21m"],["towercrane","JCL022_P","JCL022 22m"],["towercrane","JCL030_P","JCL030C 30m"],["towercrane","JCL055SK","JCL055SK 31m"],["towercrane","HUC450B","足場用 4.5m"],["towercrane","NSA406","足場用 6m"]]],
+ ["lift","揚重",[["rough","25t","ラフター 25t"],["rough","13t","ラフター 13t"],["rough","50t","ラフター 50t"],["rough","70t","ラフター 70t"],["mcrane","at100","オールテレーン"],["mcrane","crawler55","クローラークレーン"],["mcrane","unic4","クレーン付き4t車"],["mcrane","kani3","かにクレーン"],["aerial","truck27","高所作業車 27m"],["aerial","scissor8","シザーリフト 8m"],["lsev","h20","ロングスパンEV"],["komalift","h16","コマリフト"]]],
+ ["car","車両",[["mixer","8t","生コン車"],["mixer","10t","生コン車 大型"],["pump","m4t","ポンプ車 26m"],["pump","x39","ポンプ車 39m"],["truck","2t","ダンプ 2t"],["truck","4t","ダンプ 4t"],["truck","10t","ダンプ 10t"],["truck","semi","トレーラー"],["works","flat","平ボディ"],["works","box4","箱車 4t"],["works","wing","大型ウイング"],["works","kei","軽トラック"],["works","selfl","回送車"],["works","packer","パッカー車"],["works","water","散水車"],["works","vac","吸引車"]]],
+ ["mach","重機",[["backhoe","01","バックホウ 0.1"],["backhoe","02","バックホウ 0.28"],["backhoe","045","バックホウ 0.45"],["backhoe","08","バックホウ 0.8"],["works","breaker","解体機"],["works","dozer","ブルドーザー"],["works","loader","ホイールローダー"],["works","carrier","クローラー運搬車"],["works","fork","フォークリフト"],["works","roller","振動ローラー"],["works","finisher","舗装機"],["found","bg","杭打機"]]],
+ ["temp","仮設",[["fence","","仮囲い"],["scaffold","","足場"],["asagao","p20","朝顔"],["stage","s","乗入れ構台"],["temp","gate","ゲート"],["temp","hut","詰所"],["temp","plate","敷鉄板"],["safepath","6m","安全通路"],["guard","std","警備員"],["guard","worker","作業員"]]],
  ["gear","道具",[["gear","cone","カラーコーン"],["gear","barricade","バリケード"],["gear","sign","工事看板"],["gear","light","投光機"],["gear","genset","発電機"],["gear","toilet","仮設トイレ"],["gear","rebar","鉄筋の束"],["gear","hbeam","鉄骨"],["gear","form","型枠パネル"],["gear","rack","足場材ラック"],["gear","flecon","フレコン"],["gear","bin","産廃コンテナ"],["gear","bucket","生コンバケット"]]],
- ["env","まわり",[["nb","","隣の建物"],["obstacle","tree","街路樹"],["obstacle","powerline","架線"],["obstacle","signal","信号・標識"],["obstacle","padmount","地上トランス"],["general","car","乗用車"],["general","van","ワンボックス"],["general","bus","路線バス"],["general","ladder","消防はしご車"]]],
+ ["env","街",[["nb","","隣の建物"],["general","car","乗用車"],["general","taxi","タクシー"],["general","keicar","軽自動車"],["general","van","ワンボックス"],["general","deliv","宅配トラック"],["general","bus","路線バス"],["general","patrol","パトカー"],["general","ambul","救急車"],["general","pumper","消防ポンプ車"],["general","ladder","消防はしご車"],["general","bike","自転車"],["guard","ped","歩行者"],["obstacle","tree","街路樹"],["obstacle","powerline","架線"],["obstacle","signal","信号・標識"],["obstacle","padmount","地上トランス"]]],
 ];
 const LIST=MINI.flatMap(g=>g[2]);window.SANDBOX_LIST=LIST;
 const COLS=7,ROWS=Math.ceil(LIST.length/COLS);
-const S={cat:"lift",open:false,list:false,tip:true,news:null,base:null};
+const S={cat:"tower",open:false,list:false,tip:true,news:null,base:null};
 const ptr=new Map();let act=null,ring=null;
 
 /* ── データ ── */
@@ -215,9 +217,10 @@ function ui(){
  if(!active()){["sb-tray","sb-top","sb-side","sb-act","sb-card","sb-say"].forEach(i=>setHtml(i,""));["sb-spin","sb-tip2"].forEach(i=>{const b=$("#"+i);if(b)b.style.display="none";});return;}
  if(!S.base)judge();
  const n=l=>S.base.filter(c=>c.lv===l).length,k=U.sel,c=obj(k),hold=!!(act&&act.moved&&act.t==="obj");
+ const r0=$("#sb-tray .sb-row"),sx0=r0?r0.scrollLeft:0;
  const tray=setHtml("sb-tray",`<div class="sb-cats" role="tablist">${MINI.map(g=>`<button role="tab" aria-selected="${S.cat===g[0]}" class="${S.cat===g[0]?"on":""}" onclick="sbCat('${g[0]}')">${g[1]}</button>`).join("")}</div>
-  <div class="sb-row" role="list">${MINI.find(g=>g[0]===S.cat)[2].map(m=>{const i=LIST.indexOf(m),on=(m[0]==="fence"&&U.tw.fence)||(m[0]==="scaffold"&&U.tw.scaffold);return `<button class="sb-it${on?" on":""}" role="listitem" data-i="${i}" onclick="sbTap(${i})">${thumb(i)}<b>${m[2]}</b></button>`;}).join("")}</div><div class="sb-binmsg">ここで離すと片付けます</div>`);
- if(tray&&tray._cat!==S.cat){tray._cat=S.cat;const r=tray.querySelector(".sb-row");if(r)r.scrollLeft=0;}
+  <div class="sb-row" role="list">${MINI.find(g=>g[0]===S.cat)[2].map(m=>{const i=LIST.indexOf(m),on=(m[0]==="fence"&&U.tw.fence)||(m[0]==="scaffold"&&U.tw.scaffold);return `<button class="sb-it${on?" on":""}" role="listitem" data-i="${i}" data-m="${m[0]}|${m[1]}" onclick="sbTap(${i})">${thumb(i)}<b>${m[2]}</b></button>`;}).join("")}</div><div class="sb-bar" aria-hidden="true"><button tabindex="-1" data-d="-1">‹</button><div class="sb-track"><i></i></div><button tabindex="-1" data-d="1">›</button></div><div class="sb-binmsg">ここで離すと片付けます</div>`);
+ {const r=tray&&tray.querySelector(".sb-row");if(r&&r!==r0)r.scrollLeft=tray._cat===S.cat?sx0:0;if(tray)tray._cat=S.cat;bar();}
  setHtml("sb-top",`<button class="sb-judge ${n("ng")?"ng":n("warn")?"warn":"ok"}" aria-expanded="${S.list}" onclick="sbList()">${n("ng")||n("warn")?`<span>要検討 <b>${n("ng")}</b></span><span>注意 <b>${n("warn")}</b></span>`:"<span>問題なし</span>"}</button>
   <label class="sb-phase"><span>工程</span><select aria-label="工程" onchange="sbPhase(this.value)">${PH.map(([a,b])=>`<option value="${a}" ${U.tw.mode===a?"selected":""}>${b}</option>`).join("")}</select></label>
   <button class="sb-next" onclick="flowGo(6)">検討へ →</button>
@@ -230,6 +233,22 @@ function ui(){
  const say=S.news&&!hold?`<div class="${S.news.lv}"><em>${{ng:"要検討",warn:"注意",ok:"OK"}[S.news.lv]}</em><b>${E(S.news.t)}</b><span>${E(S.news.v)}</span></div>`:hold?(act.over?"":`<div>離すと置きます。トレイに戻すと片付きます</div>`):S.tip&&!c?"<div>下のミニチュアを上へ引き出して置きます。押すだけでも置けます</div>":c&&tipPos(c)&&!S.aimed?"<div>青い丸を引っ張ると、ブームが動きます</div>":"";
  setHtml("sb-say",say);
 }
+/* 一覧の横スクロールバー：つまみを引く・帯を押す・‹ ›・マウスのホイールで動く */
+function bar(){
+ const r=$("#sb-tray .sb-row"),b=$("#sb-tray .sb-bar");if(!r||!b)return;const max=r.scrollWidth-r.clientWidth;b.classList.toggle("off",max<4);if(max<4)return;
+ const t=b.querySelector(".sb-track"),i=t.firstChild,W=t.clientWidth,w=Math.max(44,W*r.clientWidth/r.scrollWidth);i.style.width=w+"px";i.style.transform=`translateX(${(W-w)*r.scrollLeft/max}px)`;
+ b.firstChild.disabled=r.scrollLeft<2;b.lastChild.disabled=r.scrollLeft>max-2;
+}
+document.addEventListener("scroll",e=>{if(e.target.classList&&e.target.classList.contains("sb-row"))bar();},true);
+addEventListener("resize",()=>setTimeout(bar,60));
+document.addEventListener("wheel",e=>{const r=e.target.closest&&e.target.closest("#sb-tray")&&$("#sb-tray .sb-row");if(!r)return;e.preventDefault();r.scrollLeft+=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode?30:1);},{passive:false});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".sb-bar button");if(!b)return;const r=$("#sb-tray .sb-row");r.scrollBy({left:b.dataset.d*r.clientWidth*.8,behavior:"smooth"});});
+document.addEventListener("pointerdown",e=>{
+ const t=e.target.closest&&e.target.closest(".sb-track");if(!t)return;e.preventDefault();const r=$("#sb-tray .sb-row"),i=t.firstChild,max=r.scrollWidth-r.clientWidth,box=t.getBoundingClientRect(),w=i.offsetWidth,span=Math.max(1,box.width-w),th=i.getBoundingClientRect();
+ const off=e.clientX>=th.left&&e.clientX<=th.right?e.clientX-th.left:w/2,go=x=>{r.scrollLeft=Math.max(0,Math.min(1,(x-off-box.left)/span))*max;};go(e.clientX);t.classList.add("on");
+ const mv=ev=>{if(ev.pointerId===e.pointerId)go(ev.clientX);},up=ev=>{if(ev.pointerId!==e.pointerId)return;t.classList.remove("on");removeEventListener("pointermove",mv,true);removeEventListener("pointerup",up,true);removeEventListener("pointercancel",up,true);};
+ addEventListener("pointermove",mv,true);addEventListener("pointerup",up,true);addEventListener("pointercancel",up,true);
+});
 window.sbUi=()=>{if(active()&&!S.base)judge();ui();};
 window.sbCat=k=>{S.cat=k;ui();};
 window.sbList=()=>{S.list=!S.list;ui();};

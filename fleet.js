@@ -11,6 +11,7 @@ Object.assign(COBJ_TYPES,{
  mcrane:{label:"移動式クレーン",color:0xD9641E,sizes:[
   {key:"unic4",label:"クレーン付き4t車（2.93t吊）",w:2.23,d:8.16,h:3.0,out:3.6,work:9.8,boomMin:3.4,boomMax:10.0,angMin:0,angMax:78,secs:4,src:"車体の全長・全幅：レント レンタルガイド（4tクレーン付トラック）／高さ・作業半径・張出しは目安"},
   {key:"kani3",label:"かにクレーン 2.98t吊（MC305級）",w:1.28,d:4.11,h:1.695,out:4.89,work:12.16,boomMin:3.695,boomMax:12.485,angMin:0,angMax:80,secs:5,src:"前田製作所 MC305C カタログ・仕様（全長・全幅・全高・張出幅・作業半径・ブーム長）"},
+  {key:"at100",label:"オールテレーンクレーン 100t級",w:2.75,d:12.9,h:3.9,out:7.0,tail:4.2,work:42,boomMin:11.7,boomMax:45,angMin:-2,angMax:82,secs:5,src:"ブーム長さ・最大作業半径：タダノ AR-1000M 仕様書／車体の寸法・張出し・尾部は目安"},
   {key:"crawler55",label:"クローラークレーン 55t級",w:4.4,d:6.6,h:3.3,tail:4.0,work:38,boomMin:9.1,boomMax:51.8,angMin:30,angMax:82,src:"ブーム長さ・最大作業半径：コベルコ 7055 の公開諸元／車体の寸法・尾部は目安"},
  ]},
  aerial:{label:"高所作業車",color:0xF0F2F5,sizes:[
@@ -22,12 +23,30 @@ Object.assign(COBJ_TYPES,{
   {key:"fork",label:"フォークリフト 2.5t（目安）",w:1.15,d:3.6,h:2.1},
   {key:"loader",label:"ホイールローダー 小型（目安）",w:1.8,d:5.2,h:2.7},
   {key:"roller",label:"振動ローラー 3〜4t級（目安）",w:1.3,d:2.7,h:2.5},
+  {key:"kei",label:"軽トラック（軽自動車の上限寸法）",w:1.48,d:3.4,h:1.9,src:"全長3.4m・全幅1.48mは軽自動車の規格（京都市 ごみ収集車規格指示書でも同じ上限）"},
+  {key:"box4",label:"箱車 4t級（目安）",w:2.3,d:8.2,h:3.3},
+  {key:"wing",label:"大型ウイング車",w:2.5,d:12.0,h:3.8,src:"道路運送車両の保安基準の上限（全長12m・全幅2.5m・全高3.8m）"},
+  {key:"selfl",label:"回送車（セルフローダー・目安）",w:2.49,d:11.5,h:3.3},
+  {key:"packer",label:"パッカー車 2t",w:1.87,d:5.4,h:2.4,src:"京都市 ごみ収集車規格指示書（2トン車の上限寸法）"},
+  {key:"water",label:"散水車 4t級（目安）",w:2.2,d:6.3,h:2.7},
+  {key:"vac",label:"吸引車 4t級（目安）",w:2.2,d:6.5,h:2.8},
+  {key:"breaker",label:"解体機 0.7m³級（目安）",w:2.8,d:9.2,h:5.2},
+  {key:"dozer",label:"ブルドーザー 小型（目安）",w:2.5,d:4.6,h:2.8},
+  {key:"carrier",label:"クローラー運搬車（目安）",w:2.2,d:4.3,h:2.4},
+  {key:"finisher",label:"アスファルト舗装機（目安）",w:2.5,d:5.8,h:2.8},
  ]},
  general:{label:"一般車・緊急車",color:0xB9C2CC,sizes:[
   {key:"car",label:"乗用車（目安）",w:1.75,d:4.4,h:1.5},
   {key:"van",label:"ワンボックス（4ナンバー枠）",w:1.7,d:4.7,h:2.0,src:"小型貨物自動車の上限寸法（道路運送車両法の区分）"},
   {key:"ladder",label:"消防はしご車 30m級",w:2.5,d:10.0,h:3.5,src:"東京消防庁 中野消防署 はしご車（全長10.00m・全幅2.50m・全高3.50m）"},
   {key:"bus",label:"路線バス（目安）",w:2.5,d:10.5,h:3.1},
+  {key:"taxi",label:"タクシー（目安）",w:1.7,d:4.4,h:1.75},
+  {key:"keicar",label:"軽自動車",w:1.48,d:3.4,h:1.75,src:"全長3.4m・全幅1.48mは軽自動車の規格／高さは目安"},
+  {key:"deliv",label:"宅配トラック 2t級（目安）",w:1.9,d:5.6,h:2.8},
+  {key:"patrol",label:"パトカー（目安）",w:1.8,d:4.9,h:1.75},
+  {key:"ambul",label:"救急車（目安）",w:1.9,d:5.6,h:2.5},
+  {key:"pumper",label:"消防ポンプ車（目安）",w:1.95,d:6.0,h:2.8},
+  {key:"bike",label:"自転車",w:.6,d:1.8,h:1.05},
  ]},
  gear:{label:"道具・資材",color:0xE8731A,sizes:[
   {key:"cone",label:"カラーコーン＋バー",w:4.0,d:.4,h:.75},
@@ -45,9 +64,10 @@ Object.assign(COBJ_TYPES,{
   {key:"bucket",label:"生コンバケット",w:1.3,d:1.3,h:1.7},
  ]},
 });
+COBJ_TYPES.guard.label="人（警備員・作業員・歩行者）";COBJ_TYPES.guard.sizes[0].label="警備員";COBJ_TYPES.guard.sizes.push({key:"worker",label:"作業員",w:.6,d:.6,h:1.75},{key:"ped",label:"歩行者",w:.5,d:.5,h:1.65});
 const SMALL={cone:1,barricade:1,sign:1};
-window.cobjIsSmall=c=>!!c&&c.type==="gear"&&!!SMALL[c.size];   // 人が持って動かせる物（重なり・歩行帯の判定に入れない）
-window.cobjDefaults=(type,key)=>type==="mcrane"?{boomPct:key==="crawler55"?36:45,boomAngle:key==="crawler55"?66:52,boomRy:key==="unic4"?180:0,outPct:100}:type==="aerial"?(key==="scissor8"?{boomPct:60}:{boomPct:45,boomAngle:58,boomRy:0,outPct:100}):null;
+window.cobjIsSmall=c=>!!c&&(c.type==="guard"||(c.type==="gear"&&!!SMALL[c.size])||(c.type==="general"&&c.size==="bike"));   // 人が持って動かせる物（重なり・歩行帯の判定に入れない）
+window.cobjDefaults=(type,key)=>type==="mcrane"?{boomPct:key==="crawler55"?36:key==="at100"?30:45,boomAngle:key==="crawler55"?66:52,boomRy:key==="unic4"?180:0,outPct:100}:type==="aerial"?(key==="scissor8"?{boomPct:60}:{boomPct:45,boomAngle:58,boomRy:0,outPct:100}):null;
 
 /* ───────── 部品 ───────── */
 function parts(ctx){
@@ -85,7 +105,7 @@ function cab(p,K,o){
   K.cyl(p,tyR*1.2,tyR*1.2,.05,26,x-s*.014,tyR,fz,Dk,"x");                                                                        // タイヤハウス
   K.box(p,.34,.17,.05,s*w*.35,y+.1*H,z-.03,Lm);K.box(p,.1,.15,.06,s*w*.455,y+.1*H,z-.025,Or);
   K.rod(p,V(x,y+.88*H,z+sl),V(x+s*.2,y+.84*H,z-.1),.03,Dk,true);K.rod(p,V(x,y+.56*H,z+.1),V(x+s*.2,y+.56*H,z-.1),.025,Dk,true);K.rbox(p,.17,.36*H,.07,x+s*.2,y+.7*H,z-.12,Dk,.02); // ミラー
-  K.box(p,.16,.05,.4,x-s*.06,y*.55,z+L*.3,Dk);});
+  if(tyR>.1)K.box(p,.16,.05,.4,x-s*.06,y*.55,z+L*.3,Dk);});
  K.box(p,w*.8,.05,.16,0,y+H*.985,z+sl+.02,Dk);[-.3,0,.3].forEach(k=>K.box(p,.12,.05,.06,k*w,y+H+.015,z+sl+.16,Or));
 }
 /* シャーシ：フレーム・車輪・燃料タンク・巻き込み防止の柵・尾灯 */
@@ -164,7 +184,7 @@ function flat(g,c,sz,x,K){
 /* ───────── クレーン共通の寸法 ───────── */
 function geo(c,sz,d){
  const k=sz.key,p=clamp(nv(c.boomPct,45),0,100)/100,bl=sz.boomMin+(sz.boomMax-sz.boomMin)*p,a=clamp(nv(c.boomAngle,50),sz.angMin,sz.angMax)*D2R;
- const B={unic4:{zc:-d/2+2.3,fy:2.35,fz:0},kani3:{zc:-d*.02,fy:1.55,fz:.25},crawler55:{zc:0,fy:1.9,fz:-1.0},truck27:{zc:d*.2,fy:3.0,fz:.9}}[k]||{zc:0,fy:2,fz:0};
+ const B={unic4:{zc:-d/2+2.3,fy:2.35,fz:0},at100:{zc:d*.1,fy:3.0,fz:1.5},kani3:{zc:-d*.02,fy:1.55,fz:.25},crawler55:{zc:0,fy:1.9,fz:-1.0},truck27:{zc:d*.2,fy:3.0,fz:.9}}[k]||{zc:0,fy:2,fz:0};
  return Object.assign({bl,a,tz:B.fz-bl*Math.cos(a),ty:B.fy+bl*Math.sin(a)},B);
 }
 window.fleetPivot=c=>{const sz=cobjSize(c.type,c.size);return sz&&sz.boomMin?geo(c,sz,nv(c.d,sz.d)).zc:0;};
@@ -281,7 +301,7 @@ function van(g,c,sz,x,K){
  S2.forEach(s=>{const X=s*(w/2+.004);K.ext(g,[[a+.6,1.12],[a+1.05,1.72],[a+1.62,1.72],[a+1.62,1.12]],.03,X,0,0,Gl);[[a+1.75,1.15],[a+3.05,1.35]].forEach(q=>K.box(g,.03,.6,q[1]-.08,X,1.42,q[0]+q[1]/2,Gl));[a+1.68,a+2.98].forEach(z=>K.box(g,.015,1.5,.02,X,1.05,z,Dk));
   K.wheel(g,s,s*w*.495,a+.85,.32,.2,false);K.wheel(g,s,s*w*.495,-a-.95,.32,.2,false);K.rbox(g,.34,.2,.1,s*w*.35,.78,a+.04,K.mat(C.lamp),.02);K.rbox(g,.14,.55,.06,s*w*.43,.95,-a+.01,K.mat(C.red),.01);K.rbox(g,.18,.24,.08,s*(w/2+.1),1.25,a+.5,Dk,.02);});
  K.rbox(g,w*.98,.24,.14,0,.38,a+.03,Dk,.03);K.rbox(g,w*.98,.2,.12,0,.38,-a-.02,Dk,.03);K.box(g,.33,.16,.02,0,.42,a-.06,K.mat(C.wh));
- S2.forEach(s=>K.rod(g,V(s*w*.4,2.03,a+1.3),V(s*w*.4,2.03,-a-.3),.035,Dk,true));[-.35,0,.3].forEach((k,i)=>K.cyl(g,.03,.03,3,8,k,2.07,.35,K.mat(C.st),"z")); // 屋根の脚立・単管
+ if(c.type!=="general"||c.size==="van")S2.forEach(s=>K.rod(g,V(s*w*.4,2.03,a+1.3),V(s*w*.4,2.03,-a-.3),.035,Dk,true));if(c.size==="van")[-.35,0,.3].forEach((k,i)=>K.cyl(g,.03,.03,3,8,k,2.07,.35,K.mat(C.st),"z")); // 屋根の脚立・単管
 }
 function ladder(g,c,sz,x,K){
  const {w,d}=x,R=K.col(0xC4201C),Wh=K.mat(C.wh),St=K.mat(0xCDD3DA),Dk=K.mat(C.dk),Bu=K.mat(0xFF3B30),tyR=.5,L=2.35,y=.78,fz=-d/2+1.5;
@@ -335,9 +355,78 @@ function koma(g,c,sz,x,K){const {w,d,hgt}=x,B=K.col(0xE8751A),St=K.mat(0xB9C1CA)
  const t=Math.max(1.4,hgt*.35),zc=.28;K.box(g,w,.08,d-.6,0,t,zc,Dk);S2.forEach(s=>{[.5,1.0].forEach(y=>{K.rod(g,V(s*w/2,t+y,zc-(d-.6)/2),V(s*w/2,t+y,zc+(d-.6)/2),.04,B,true);K.rod(g,V(-w/2,t+y,zc+s*(d-.6)/2),V(w/2,t+y,zc+s*(d-.6)/2),.04,B,true);});S2.forEach(q=>K.rod(g,V(s*w/2,t,zc+q*(d-.6)/2),V(s*w/2,t+1,zc+q*(d-.6)/2),.045,B,true));K.rod(g,V(s*.2,t,z+.2),V(s*.2,t+1.1,z+.2),.06,B);});K.rbox(g,.5,.45,.4,w*.25,t+.3,zc,K.mat(0xC79B62),.01);
  K.rbox(g,.6,.3,.5,0,hgt+.1,z,B,.03);K.cyl(g,.14,.14,.3,16,0,hgt+.05,z+.3,Dk,"x");K.rod(g,V(0,hgt,z+.3),V(0,t+1.1,z+.25),.02,Dk,true);K.rbox(g,.35,.6,.25,w*.5,.45,z,B,.03);}
 
-const BUILD={mixer,truck:(g,c,sz,x,K)=>(c.size==="semi"?semi:dump)(g,c,sz,x,K),komalift:koma,
- mcrane:(g,c,sz,x,K)=>({unic4:unic,kani3:kani,crawler55:crawler})[sz.key](g,c,sz,x,K),aerial:(g,c,sz,x,K)=>(sz.key==="scissor8"?scissor:aerialTruck)(g,c,sz,x,K),
- works:(g,c,sz,x,K)=>({flat,fork,loader,roller})[sz.key](g,c,sz,x,K),general:(g,c,sz,x,K)=>({car,van,ladder,bus})[sz.key](g,c,sz,x,K),gear:(g,c,sz,x,K)=>GEAR[sz.key](g,x,K),
+/* ───────── オールテレーンクレーン ───────── */
+function at(g,c,sz,x,K){
+ const {w,d}=x,G=geo(c,sz,d),Y=K.col(0xE8B820),Y2=K.mat(0xC99A12),Dk=K.mat(C.dk),St=K.mat(C.st),Gl=K.mat(C.gl),Wh=K.mat(C.wh),r=.66,a=-d/2;
+ cab(g,K,{w,L:1.75,H:1.55,y:1.05,z:a,col:x.warn?0xD64545:0xE8B820,tyR:.01,fz:a+.8});
+ K.box(g,1.1,.5,d-.6,0,1.05,.1,Dk);K.rbox(g,w*.97,.34,d-2.1,0,1.62,1.0,Y,.04);K.rbox(g,w*.97,.7,.5,0,1.35,d/2-.28,Y2,.04);
+ [a+2.5,a+4.15,a+7.3,a+8.95,a+10.6].forEach(z=>S2.forEach(s=>{K.wheel(g,s,s*w*.49,z,r,.42);K.box(g,.44,.06,1.45,s*w*.4,r*2+.08,z,Y2);}));
+ const sp=w+(sz.out-w)*clamp(nv(c.outPct,100),0,100)/100,zo=[a+5.7,d/2-.9];zo.forEach(z=>S2.forEach(s=>{const e=s*sp/2;K.box(g,Math.max(.1,sp/2-w*.25),.3,.34,(e+s*w*.25)/2,1.15,z,Y);K.cyl(g,.12,.12,1.05,14,e,.6,z,St);K.cyl(g,.3,.32,.09,20,e,.045,z,Dk);K.box(g,.3,.42,.4,e,1.15,z,Y2);K.box(g,.02,.42,.5,s*(w*.49),1.5,z,Dk);}));
+ const u=new THREE.Group();u.position.set(0,0,G.zc);u.rotation.y=nv(c.boomRy,0)*D2R;g.add(u);K.cyl(u,.95,1.0,.26,30,0,1.92,0,Dk);K.rbox(u,1.9,.4,3.6,0,2.2,.9,Y,.05);
+ S2.forEach(s=>K.ext(u,[[-.2,0],[1.9,0],[1.8,.95],[1.2,.95]],.14,s*.42,2.35,0,Y,0));K.rbox(u,2.6,.95,.95,0,2.55,3.0,Dk,.06);K.rbox(u,2.62,.12,.97,0,3.05,3.0,Y,.02);K.cyl(u,.3,.3,.7,20,0,2.75,2.15,Dk,"x");
+ K.ext(u,[[-1.75,0],[-1.6,1.3],[-.2,1.45],[-.1,0]],.86,-.98,2.05,0,Y,.05);K.rod(u,V(-.98,2.25,-1.78),V(-.98,3.3,-1.64),.74,Gl,false,.04);S2.forEach(s=>K.ext(u,[[-1.45,.5],[-1.38,1.2],[-.4,1.3],[-.35,.5]],.03,-.98+s*.44,2.05,0,Gl));K.box(u,.7,.03,1.0,-.98,3.5,-.85,Gl);
+ const b=new THREE.Group();b.position.set(0,G.fy,G.fz);b.rotation.x=G.a;u.add(b);boom(b,K,G,sz,.72,.86,Y,K.mat(0xF0D060),Dk);
+ const e=V(0,G.fy+Math.sin(G.a)*4.6-.4*Math.cos(G.a),G.fz-Math.cos(G.a)*4.6-.4*Math.sin(G.a)),s0=V(0,2.3,-.9),md=s0.clone().lerp(e,.55);K.rod(u,s0,md,.34,Y2,true);K.rod(u,md,e,.2,St,true);
+ K.hook(u,0,G.ty-.3,Math.max(1.6,G.ty-clamp(G.ty*.4,2,14)),G.tz-.05,K.mat(C.red),Dk);guides(g,K,x,sz,G);
+}
+/* ───────── 架装ちがいのトラック ───────── */
+function base(g,K,x,o){ // 2t級・4t級・大型の前半分と車台。荷台の前端を返す
+ const {w,d}=x,T={s:{tyR:.36,L:1.45,H:1.62,y:.57,f:.95,r:[d/2-1.15]},m:{tyR:.41,L:1.75,H:1.78,y:.68,f:1.1,r:[d/2-1.7]},l:{tyR:.5,L:2.1,H:2.15,y:.8,f:1.35,r:[d/2-2.6,d/2-1.3]}}[o.k],fz=-d/2+T.f;
+ cab(g,K,{w:Math.min(w,o.cw||w),L:T.L,H:T.H,y:T.y,z:-d/2,col:x.warn?0xD64545:o.col,tyR:T.tyR,fz});chassis(g,K,{w,d,tyR:T.tyR,fz,rear:o.rear||T.r,z0:-d/2+T.L+.1,noGuard:o.noGuard});return {a:-d/2+T.L+.16,b:d/2,f:T.tyR*2+.12,T};
+}
+function boxBody(g,K,x,o){ // 箱型の荷台
+ const {a,b,f,h,col}=o,w=x.w*.985,l=b-a,m=(a+b)/2,M=K.mat(col),Dk=K.mat(C.dk),St=K.mat(C.st);K.rbox(g,w,h-f,l,0,(h+f)/2,m,M,.03);K.box(g,w+.01,.1,l,0,f+.03,m,St);K.box(g,w+.01,.06,l,0,h-.04,m,St);
+ S2.forEach(s=>{const n=Math.round(l/.5);for(let i=1;i<n;i++)K.box(g,.02,h-f-.25,.035,s*w/2,(h+f)/2,a+l*i/n,St);if(o.band)K.box(g,.03,(h-f)*.26,l-.1,s*(w/2+.004),f+(h-f)*.42,m,K.mat(o.band));if(o.wing)K.box(g,.03,.05,l-.1,s*(w/2+.01),f+(h-f)*.42,m,Dk);K.box(g,.03,h-f-.1,.03,s*.02,(h+f)/2,b+.005,Dk);K.rod(g,V(s*.3,f+.1,b+.03),V(s*.3,h-.15,b+.03),.03,St,true);K.box(g,.16,.05,.04,s*.3,f+.7,b+.05,Dk);});
+}
+const TANK=(g,K,o)=>{ // 横置きタンク
+ const t=new THREE.Group();t.position.set(0,o.y,o.a);t.rotation.x=Math.PI/2;t.scale.x=o.sx||1;g.add(t);const l=o.b-o.a,r=o.r;K.lathe(t,[[0,0],[.0,r*.45],[.1,r*.85],[.22,r],[l-.22,r],[l-.1,r*.85],[l,r*.45],[l,0]],o.m,30);[.25,.5,.75].forEach(k=>K.cyl(t,r+.025,r+.025,.06,30,0,l*k,0,o.m2));
+};
+const TRK={
+ kei(g,x,K){const {d}=x;cab(g,K,{w:x.w,L:1.2,H:1.32,y:.46,z:-d/2,col:x.warn?0xD64545:0xF1F3F5,tyR:.27,fz:-d/2+.62});chassis(g,K,{w:x.w,d,tyR:.27,fz:-d/2+.62,rear:[d/2-.75],z0:-d/2+1.4,noGuard:true});const a=-d/2+1.28,b=d/2,f=.68,m=(a+b)/2,Wh=K.mat(0xE3E7EC),Dk=K.mat(C.dk);K.box(g,1.44,.07,b-a,0,f,m,Dk);S2.forEach(s=>K.rbox(g,.04,.28,b-a,s*.71,f+.17,m,Wh,.01));K.rbox(g,1.42,.28,.04,0,f+.17,b-.02,Wh,.01);S2.forEach(s=>K.rod(g,V(s*.66,f,a+.04),V(s*.66,1.72,a+.04),.04,Dk));[1.2,1.5,1.72].forEach(y=>K.rod(g,V(-.66,y,a+.04),V(.66,y,a+.04),.035,Dk));K.rbox(g,.55,.35,.5,-.3,f+.22,a+.5,K.mat(0xC79B62),.01);K.cyl(g,.16,.16,.34,16,.35,f+.21,a+.55,K.mat(0x2E6FB0));[.1,.2,.3].forEach(X=>K.rod(g,V(X,f+.1,b-.1),V(X,1.78,a+.1),.035,K.mat(C.st),true));},
+ box4(g,x,K){const t=base(g,K,x,{k:"m",col:0xF1F3F5});boxBody(g,K,x,{a:t.a,b:t.b,f:t.f,h:x.h,col:0xECEFF2});},
+ wing(g,x,K){const t=base(g,K,x,{k:"l",col:0xF1F3F5});boxBody(g,K,x,{a:t.a,b:t.b,f:t.f,h:x.h,col:0xDDE4EC,wing:1,band:0x2F66B5});K.ext(g,[[.25,0],[1.35,.65],[2.0,.7],[2.0,0]],x.w*.8,0,2.95,-x.d/2,K.mat(0xF1F3F5),.04);},
+ deliv(g,x,K){const t=base(g,K,x,{k:"s",col:0xF1F3F5,noGuard:true});boxBody(g,K,x,{a:t.a,b:t.b,f:t.f,h:x.h,col:0xF1F3F5,band:0x2E8B6A});},
+ selfl(g,x,K){const t=base(g,K,x,{k:"l",col:0x2F66B5,rear:[x.d/2-3.4,x.d/2-2.1]}),w=x.w,Y=K.mat(0xE3A914),Dk=K.mat(C.dk),St=K.mat(0x8C96A2),b=x.d/2;K.ext(g,[[t.a,t.f],[b-1.6,t.f],[b,.45],[b,.62],[b-1.5,t.f+.16],[t.a,t.f+.16]],w*.97,0,0,0,St,.01);const n=26;for(let i=0;i<n;i++)K.box(g,w*.9,.02,.05,0,t.f+.175,t.a+.3+i*(b-1.9-t.a)/n,Dk);S2.forEach(s=>{K.box(g,.05,.1,b-1.6-t.a,s*w*.485,t.f+.1,(t.a+b-1.6)/2,Y);K.rod(g,V(s*w*.3,t.f-.05,t.a+.05),V(s*w*.3,.1,t.a+.05),.14,Y);});K.rbox(g,w*.9,.9,.1,0,t.f+.55,t.a+.08,Y,.02);K.cyl(g,.16,.16,.6,16,0,t.f+.42,t.a+.35,Dk,"x");
+  const e=new THREE.Group();e.position.set(0,t.f+.18,(t.a+b)/2-.3);g.add(e);const sz=cobjSize("backhoe","02");prev(e,{type:"backhoe",size:"02",boomRy:0,boomAngle:12,armPct:35},sz,Object.assign({},x,{w:sz.w,d:sz.d,hgt:sz.h,seld:false}));},
+ packer(g,x,K){const t=base(g,K,x,{k:"s",col:0x3F8FC4,noGuard:true}),w=x.w*.97,Bd=K.mat(0x3F8FC4),Wh=K.mat(C.wh),Dk=K.mat(C.dk),b=x.d/2,h=x.h;K.ext(g,[[t.a,t.f],[t.a,h-.08],[b-1.25,h-.05],[b-1.1,t.f-.05]],w,0,0,0,Bd,.05);K.ext(g,[[b-1.2,h-.02],[b-.45,h-.12],[b-.02,1.75],[b-.02,1.55],[b-.45,1.5],[b-.5,1.05],[b-.02,1.0],[b-.02,.62],[b-.9,.5],[b-1.15,.7]],w,0,0,0,Wh,.03);K.box(g,w*.9,.46,.03,0,1.28,b-.47,Dk);S2.forEach(s=>{K.box(g,.02,.3,1.9,s*(w/2+.005),1.5,(t.a+b-1.3)/2,Wh);K.box(g,.13,.3,.03,s*w*.42,.8,b,K.mat(C.red));K.cyl(g,.06,.06,.12,12,s*w*.42,h-.02,b-.6,K.mat(C.or));});},
+ water(g,x,K){const t=base(g,K,x,{k:"m",col:0xF1F3F5}),Bl=K.mat(0x4E9AC9),Wh=K.mat(0xF1F3F5),St=K.mat(C.st),b=x.d/2;TANK(g,K,{a:t.a+.1,b:b-.75,y:t.f+.86,r:.78,sx:1.3,m:Wh,m2:Bl});K.box(g,1.5,.16,b-t.a-.9,0,t.f+.08,(t.a+b-.6)/2,K.mat(C.dk));S2.forEach(s=>K.box(g,.02,.3,b-t.a-1.4,s*1.02,t.f+.86,(t.a+b-.65)/2,Bl));K.cyl(g,.25,.25,.1,18,0,t.f+1.66,(t.a+b)/2-.3,St);K.rbox(g,1.6,.7,.55,0,t.f+.35,b-.35,Bl,.04);K.cyl(g,.05,.05,1.9,10,0,.55,b+.0,St,"x");for(let i=0;i<7;i++)K.cyl(g,.03,.05,.1,8,-.78+i*.26,.48,b+.02,St);K.cyl(g,.05,.05,1.7,10,0,.42,-x.d/2-.02,St,"x");S2.forEach(s=>K.rod(g,V(s*.18,t.f,b-.6),V(s*.18,t.f+1.5,b-.72),.035,St,true));},
+ vac(g,x,K){const t=base(g,K,x,{k:"m",col:0xF1F3F5}),Gn=K.mat(0x3E8E6A),St=K.mat(C.st),Dk=K.mat(C.dk),b=x.d/2;TANK(g,K,{a:t.a+.75,b:b-.15,y:t.f+.95,r:.85,sx:1.12,m:Gn,m2:St});K.rbox(g,1.9,1.0,.6,0,t.f+.55,t.a+.35,St,.04);K.box(g,1.5,.16,b-t.a-.3,0,t.f+.08,(t.a+b)/2,Dk);K.cyl(g,.6,.6,.06,26,0,t.f+.95,b-.1,St,"z");for(let i=0;i<8;i++){const a=i*.785;K.cyl(g,.04,.04,.1,8,Math.cos(a)*.52,t.f+.95+Math.sin(a)*.52,b-.07,Dk,"z");}
+  S2.forEach(s=>{const P=[];for(let i=0;i<=8;i++)P.push(V(s*(1.02+.02*(i%2)),t.f+.25+.06*Math.sin(i),t.a+.9+i*(b-t.a-1.4)/8));K.tube(g,P,.07,Dk,30);});K.cyl(g,.12,.12,.25,14,0,t.f+1.86,0,St);},
+ pumper(g,x,K){const t=base(g,K,x,{k:"s",col:0xC4201C,noGuard:true}),w=x.w*.97,R=K.mat(0xC4201C),St=K.mat(0xCDD3DA),Wh=K.mat(C.wh),Dk=K.mat(C.dk),Bu=K.mat(0xFF3B30),b=x.d/2,l=b-t.a;K.rbox(g,w,1.25,l,0,t.f+.55,(t.a+b)/2,R,.04);K.box(g,w+.01,.1,l,0,t.f+.2,(t.a+b)/2,Wh);K.rbox(g,1.4,.18,.28,0,.57+1.72,-x.d/2+.7,Bu,.05);
+  S2.forEach(s=>{for(let i=0;i<3;i++){const z=t.a+l*(i+.5)/3;if(i===1){K.box(g,.03,.8,l*.27,s*w/2,t.f+.7,z,Dk);for(let q=0;q<4;q++)K.cyl(g,.08,.08,.08,14,s*(w/2+.03),t.f+.5+(q%2)*.3,z-.25+(q>1?.45:0),St,"x");}else{K.box(g,.03,.8,l*.27,s*w/2,t.f+.72,z,St);for(let k=0;k<6;k++)K.box(g,.04,.012,l*.27,s*w/2,t.f+.4+k*.13,z,Dk);}}K.cyl(g,.08,.08,.14,12,s*w*.42,t.f+1.25,b-.1,Bu);K.rod(g,V(s*.28+.3,t.f+1.35,t.a),V(s*.28+.3,t.f+1.35,b),.06,St);});for(let i=0;i<9;i++)K.rod(g,V(.02,t.f+1.35,t.a+.2+i*l/9.5),V(.58,t.f+1.35,t.a+.2+i*l/9.5),.03,St,true);K.cyl(g,.07,.05,.8,12,-.5,t.f+1.45,(t.a+b)/2,Dk,"z");},
+};
+/* ───────── 重機（作業車両のつづき） ───────── */
+const MACH={
+ dozer(g,x,K){const Y=K.col(0xE3A914),Dk=K.mat(C.dk),Gl=K.mat(C.gl),St=K.mat(0x9AA3AE),w=x.w;const t=new THREE.Group();t.position.z=.45;g.add(t);tracks(t,K,1.65,.5,2.9,.42,Y);K.ext(g,[[-1.3,.6],[-1.3,1.45],[.1,1.6],[.1,1.15],[1.6,1.15],[1.6,.6]],1.05,0,0,0,Y,.05);for(let i=0;i<5;i++)K.box(g,.8,.05,.02,0,.8+i*.13,-1.31,Dk);K.cyl(g,.06,.06,.7,12,.25,1.9,-.6,Dk);
+  K.ext(g,[[.15,0],[.3,1.35],[1.3,1.35],[1.45,0]],1.25,0,1.15,0,Gl,.03);K.rbox(g,1.4,.1,1.35,0,2.56,.8,Y,.04);S2.forEach(s=>{[.18,.85,1.42].forEach((z,i)=>K.rod(g,V(s*.64,1.15,z),V(s*.64,2.5,[.32,.85,1.3][i]),.07,Y));K.rod(g,V(s*1.02,.5,.3),V(s*1.0,.45,-1.75),.14,Y,false,.2);K.rod(g,V(s*.45,1.2,-1.2),V(s*.5,.75,-1.75),.09,St,true);});
+  K.ext(g,[[-2.28,.05],[-2.0,.12],[-1.86,.5],[-1.95,1.0],[-2.1,1.08],[-2.05,1.08],[-1.78,1.0],[-1.72,.5],[-1.85,.05]],w,0,0,0,Y,0);K.box(g,w,.1,.06,0,.07,-2.27,St);},
+ carrier(g,x,K){const Y=K.col(0xE3A914),Dk=K.mat(C.dk),So=K.mat(0x7A6247);tracks(g,K,1.6,.5,3.6,.38,Y);K.rbox(g,1.2,.35,3.6,0,.95,0,Dk,.03);const a=-.75,b=2.1;K.ext(g,[[a,1.15],[b-.35,1.15],[b,1.75],[a,1.85]],.07,1.0,0,0,Y,0);K.ext(g,[[a,1.15],[b-.35,1.15],[b,1.75],[a,1.85]],.07,-1.0,0,0,Y,0);K.box(g,2.0,.08,b-a-.35,0,1.18,(a+b-.35)/2,Y);K.rod(g,V(0,1.18,b-.35),V(0,1.75,b),2.0,Y,false,.06);K.box(g,2.05,.85,.07,0,1.55,a,Y);const s=K.ball(g,1,0,1.5,.55,So,1);s.scale.set(.9,.45,1.15);
+  K.rbox(g,.95,.6,1.1,.5,1.35,-1.45,Y,.05);const q=new THREE.Group();q.position.set(-.5,0,-1.35);g.add(q);seat(q,K,1.3,0);rops(g,K,1.9,-2.0,-.85,1.1,2.33,Dk);[.5,.62,.74].forEach(y=>K.box(g,.7,.03,.02,.5,y+.7,-2.01,Dk));},
+ finisher(g,x,K){const O=K.col(0xE8751A),Dk=K.mat(C.dk),St=K.mat(0x9AA3AE),Bk=K.mat(0x1E2024),w=x.w;tracks(g,K,1.75,.34,2.9,.36,Dk);K.rbox(g,1.9,1.0,2.6,0,1.15,.1,O,.06);S2.forEach(s=>{K.ext(g,[[-2.85,.4],[-1.2,.4],[-1.2,1.1],[-2.85,.95]],.07,s*w*.49,0,0,O,0);K.rod(g,V(s*w*.49,.55,-2.0),V(s*.55,.45,-2.0),1.55,O,false,.05);K.rod(g,V(s*1.1,.75,-.7),V(s*1.1,.45,2.1),.12,Dk,false,.18);K.rod(g,V(s*.9,1.6,-.6),V(s*.9,2.7,-.6),.06,Dk);K.rod(g,V(s*.9,1.6,1.3),V(s*.9,2.7,1.3),.06,Dk);K.rbox(g,.06,.7,.8,s*w*.5,.4,2.3,O,.01);});K.box(g,1.3,.06,1.6,0,.45,-2.05,Bk);const m=K.ball(g,1,0,.62,-2.05,Bk,1);m.scale.set(.95,.35,.7);
+  K.rbox(g,2.2,.1,2.3,0,2.75,.35,O,.04);const q=new THREE.Group();q.position.set(.5,.55,.2);g.add(q);seat(q,K,1.3,.3);K.rbox(g,.5,.4,.25,.5,1.95,-.45,Dk,.04);K.rbox(g,w*.99,.42,.75,0,.32,2.35,St,.03);K.box(g,w*.99,.05,.45,0,.5,2.72,Dk);[1,1.2,1.4].forEach(y=>K.box(g,1.3,.03,.02,0,y,-1.22,Dk));K.box(g,w*.96,.02,1.0,0,.03,2.2,Bk);},
+ breaker(g,x,K){const Or=K.col(0xD9641E),Dk=K.mat(C.dk),Gl=K.mat(C.gl),St=K.mat(0xA9B1BB),z0=1.9;const t=new THREE.Group();t.position.z=z0;g.add(t);tracks(t,K,2.2,.6,4.2,.45,Dk);K.cyl(t,.75,.8,.25,26,0,1.0,0,Dk);K.rbox(t,2.6,.35,3.6,0,1.28,.55,Dk,.04);K.rbox(t,1.5,1.0,2.0,.5,1.95,.9,Or,.07);K.rbox(t,2.6,1.05,.75,0,1.9,2.15,Or,.14);K.ext(t,[[-1.25,0],[-1.15,1.7],[.35,1.7],[.45,0]],.95,-.8,1.42,0,Or,.05);K.box(t,.8,1.0,.03,-.8,2.5,-1.2,Gl);S2.forEach(s=>K.ext(t,[[-.98,.7],[-.95,1.5],[.2,1.5],[.25,.7]],.03,-.8+s*.49,1.42,0,Gl));
+  for(let i=0;i<7;i++)K.rod(t,V(-1.2+i*.13,2.0,-1.26),V(-1.2+i*.13,3.1,-1.22),.025,Dk);
+  const A=V(.35,1.7,z0-.9),B=V(.35,4.9,z0-2.9),D=V(.35,3.7,z0-5.3),E=V(.35,2.6,z0-5.5);K.rod(g,A,B,.34,Or,false,.5);K.rod(g,B,D,.28,Or,false,.4);[A,B,D].forEach(p=>K.cyl(g,.18,.18,.46,16,p.x,p.y,p.z,Dk,"x"));S2.forEach(s=>K.rod(g,V(.35+s*.26,1.7,z0-1.4),V(.35+s*.26,3.4,z0-2.1),.13,St,true));K.rod(g,V(.35,5.15,z0-2.5),V(.35,4.6,z0-4.3),.13,St,true);
+  K.cyl(g,.26,.26,.3,18,.35,3.45,D.z-.03,Dk);K.rbox(g,.5,.8,.6,.35,3.0,D.z-.05,Or,.05);[[-1,.62],[1,.5]].forEach(([s,q])=>K.ext(g,[[s*.08,0],[s*q,-.35],[s*q*.95,-.95],[s*.18,-1.35],[s*.3,-.8],[s*.02,-.45]].map(p=>[p[0]+D.z-.05,p[1]+2.75]),.38,.35,0,0,Dk,.02));},
+};
+/* ───────── 街の車・人 ───────── */
+function scaled(f,W,D,H){return (g,c,sz,x,K)=>{const t=new THREE.Group();t.scale.set(x.w/W,nv(sz.h,H)/H,x.d/D);g.add(t);f(t,c,{h:H},Object.assign({},x,{w:W,d:D,h:H}),K);return t;};}
+const tint=(K,col,f)=>{const o=K.col;K.col=()=>o(col);try{return f();}finally{K.col=o;}};
+const CITY={
+ taxi(g,c,sz,x,K){tint(K,0x1F2E4A,()=>scaled(van,1.7,4.7,2.0)(g,c,sz,x,K));K.rbox(g,.5,.16,.2,0,nv(sz.h,1.75)+.07,-.25,K.mat(0xFFE9A8),.03);S2.forEach(s=>K.box(g,.02,.1,x.d*.7,s*(x.w/2+.012),.82,.1,K.mat(0xE3A914)));},
+ keicar(g,c,sz,x,K){tint(K,0xC9B8A0,()=>scaled(van,1.7,4.7,2.0)(g,c,sz,x,K));},
+ ambul(g,c,sz,x,K){scaled(van,1.7,4.7,2.0)(g,c,sz,x,K);const h=nv(sz.h,2.5),R=K.mat(C.red),B=K.mat(0xFF3B30);S2.forEach(s=>K.box(g,.02,.16,x.d*.9,s*(x.w/2+.014),1.15,.1,R));K.rbox(g,1.5,.2,.32,0,h+.07,-x.d/2+1.5,B,.05);K.rbox(g,1.2,.18,.22,0,h+.06,x.d/2-.3,B,.05);},
+ patrol(g,c,sz,x,K){tint(K,0xF1F3F5,()=>scaled(car,1.75,4.4,1.5)(g,c,Object.assign({},sz,{h:1.5}),x,K));const Bk=K.mat(0x17191D);S2.forEach(s=>K.box(g,.02,.34,x.d*.84,s*(x.w/2+.006),.5,0,Bk));K.rbox(g,1.15,.12,.28,0,1.56,.15,K.mat(0xE0261C),.04);},
+ bike(g,c,sz,x,K){const Bl=K.mat(0x2E6FB0),Dk=K.mat(C.dk),St=K.mat(C.st);[-.55,.55].forEach(z=>{const o=new THREE.Mesh(new THREE.TorusGeometry(.32,.02,8,28),Dk);o.rotation.y=Math.PI/2;o.position.set(0,.34,z);g.add(o);for(let i=0;i<6;i++){const a=i*Math.PI/6;K.rod(g,V(0,.34+Math.sin(a)*.31,z+Math.cos(a)*.31),V(0,.34-Math.sin(a)*.31,z-Math.cos(a)*.31),.006,St);}});
+  [[0,.34,.55,0,.36,.08],[0,.36,.08,0,.82,.22],[0,.34,.55,0,.72,.2],[0,.36,.08,0,.78,-.36],[0,.74,.2,0,.8,-.36],[0,.34,-.55,0,.98,-.34]].forEach(p=>K.rod(g,V(p[0],p[1],p[2]),V(p[3],p[4],p[5]),.035,Bl,true));K.rbox(g,.16,.06,.26,0,.86,.25,Dk,.02);K.rod(g,V(-.27,1.0,-.28),V(.27,1.0,-.28),.03,Dk,true);K.rbox(g,.32,.22,.26,0,.82,-.62,St,.02);K.cyl(g,.09,.09,.02,18,.05,.36,.08,Dk,"x");},
+};
+function person(g,c,sz,x,K){ // 作業員・歩行者
+ const wk=c.size==="worker",Top=K.mat(wk?0x5B7FA6:0xB9784E),Leg=K.mat(wk?0x4A5E78:0x3A4250),Sk=K.mat(0xE6BE9C),Hr=K.mat(0x2A2420),Dk=K.mat(C.dk);S2.forEach(s=>{K.rod(g,V(s*.09,.82,0),V(s*.1,.06,s*.14),.15,Leg,true);K.rbox(g,.11,.08,.26,s*.1,.04,s*.14-.04,Dk,.02);K.rod(g,V(s*.22,1.34,0),V(s*.27,1.05,-s*.1),.1,Top,true);K.rod(g,V(s*.27,1.05,-s*.1),V(s*.25,.82,-s*.2),.08,wk?Top:Sk,true);});K.rbox(g,.4,.58,.23,0,1.12,0,Top,.07);K.cyl(g,.055,.06,.1,12,0,1.43,0,Sk);K.ball(g,.115,0,1.56,0,Sk,1.15);
+ if(wk){const Y=K.mat(0xF2C21A),W=K.mat(C.wh);const h=new THREE.Mesh(new THREE.SphereGeometry(.15,18,9,0,Math.PI*2,0,Math.PI/2),W);h.position.set(0,1.59,0);g.add(h);K.cyl(g,.18,.18,.02,20,0,1.6,-.02,W);S2.forEach(s=>K.rod(g,V(s*.12,.85,-.12),V(s*.15,1.4,-.1),.045,Y,false,.02));K.rbox(g,.43,.07,.26,0,.88,0,Dk,.02);}else{const h=new THREE.Mesh(new THREE.SphereGeometry(.13,18,10,0,Math.PI*2,0,Math.PI*.55),Hr);h.position.set(0,1.6,.015);g.add(h);K.rbox(g,.12,.3,.28,.3,.78,-.2,K.mat(0x7A4B2E),.03);}
+}
+const BUILD={mixer,guard:(g,c,sz,x,K)=>c.size==="worker"||c.size==="ped"?person(g,c,sz,x,K):false,truck:(g,c,sz,x,K)=>(c.size==="semi"?semi:dump)(g,c,sz,x,K),komalift:koma,
+ mcrane:(g,c,sz,x,K)=>({at100:at,unic4:unic,kani3:kani,crawler55:crawler})[sz.key](g,c,sz,x,K),aerial:(g,c,sz,x,K)=>(sz.key==="scissor8"?scissor:aerialTruck)(g,c,sz,x,K),
+ works:(g,c,sz,x,K)=>{const k=sz.key,y=Object.assign({},x,{h:sz.h});return TRK[k]?TRK[k](g,y,K):MACH[k]?MACH[k](g,y,K):({flat,fork,loader,roller})[k](g,c,sz,x,K);},general:(g,c,sz,x,K)=>{const k=sz.key;if(TRK[k])return TRK[k](g,Object.assign({},x,{h:sz.h}),K);CITY[k]?CITY[k](g,c,sz,x,K):({car,van,ladder,bus})[k](g,c,sz,x,K);},gear:(g,c,sz,x,K)=>GEAR[sz.key](g,x,K),
  obstacle:(g,c,sz,x,K)=>{const f={tree,signal,padmount}[c.size];if(!f)return false;f(g,c,sz,x,K);}};
 
 /* 同じ色の部品を1つにまとめる（描画を軽くする） */

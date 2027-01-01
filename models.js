@@ -72,8 +72,8 @@ function pumpGeo(c,sz,w,d,h){
  return {zT,pivY,pts,angs,ratios,total,reach:Math.abs(z),height:y};
 }
 function tcGeo(c,spec,hgt){
- const mastH=Math.max(spec.selfH||8,Math.min(spec.maxInstallH||63,hgt));
- const a=clamp(nv(c.jibAng,30),15,80)*D2R, footX=.75, footY=.75;
+ const mastH=Math.max(spec.minH||spec.selfH||8,Math.min(spec.maxInstallH||63,hgt)), k=spec.k||1;   // k=小型機の機械部分の縮尺
+ const a=clamp(nv(c.jibAng,30),15,80)*D2R, footX=.75*k, footY=.75*k;
  const tipX=footX+spec.jib*Math.cos(a), tipY=footY+spec.jib*Math.sin(a);
  return {mastH,a,footX,footY,tipX,tipY,reach:tipX,height:mastH+.35+tipY};
 }
@@ -211,44 +211,53 @@ function buildPump(cg,c,sz,ctx,K){
 /* ───────── タワークレーン（自立ポール型・起伏ジブ） ───────── */
 function buildTower(cg,c,sz,ctx,K){
  const spec=(typeof craneSpec==="function")?craneSpec(c.size):null;
- if(!spec||spec.mast==="mini")return false;
+ if(!spec||(spec.mast==="mini"&&!spec.k))return false;
  const G=tcGeo(c,spec,ctx.hgt),warn=ctx.warn;
  const O=K.mat(warn?0xD64545:0xF2A33C),O2=K.mat(warn?0xB83A3A:0xD98A22),Dk=K.mat(0x2B3037),Gy=K.mat(0x8A939E),Cn=K.mat(0xB9B4AA),St=K.mat(0xD8DEE6),Gl=K.mat(0x2C4760,{transparent:true,opacity:.86}),Rd=K.mat(0xC8372D),Wh=K.mat(0xF2F4F6);
- const bw=clamp(nv(spec.base,nv(sz.w,2.4)),1.6,3.4),tube=spec.mast==="tube";
- // 基礎・ベース
- K.box(cg,bw+.8,.3,bw+.8,0,.15,0,Cn);
- [0,Math.PI/2].forEach(r=>{const b=K.box(cg,bw*1.35,.32,.3,0,.46,0,O2);b.rotation.y=r+Math.PI/4;});
- [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([sx,sz2])=>K.box(cg,.42,.14,.42,sx*bw*.48,.37,sz2*bw*.48,Dk));
+ const bw=clamp(nv(spec.base,nv(sz.w,2.4)),1.6,3.4),tube=spec.mast==="tube",col=spec.mast==="column",mini=spec.mast==="mini",k=spec.k||1,mr=mini?.11:nv(spec.dia,.6)/2,Zn=K.mat(0xC2CAD3);
  const mastTop=G.mastH;
- if(tube){const r=.3;
-  K.cyl(cg,r+.12,r+.2,.5,20,0,.75,0,O2);
-  K.cyl(cg,r,r,mastTop-.6,24,0,.6+(mastTop-.6)/2,0,O);
-  for(let y=3.6;y<mastTop-1;y+=3.0)K.cyl(cg,r+.05,r+.05,.08,24,0,y,0,O2); // 3m継手フランジ
-  [-.2,.2].forEach(dx=>K.rod(cg,V(dx,.8,r+.18),V(dx,mastTop-1.2,r+.18),.035,Gy));
-  for(let y=6;y<mastTop-2;y+=6){K.box(cg,1.1,.06,.8,0,y,r+.4,Gy);}
- }else{const s=clamp(bw*.62,1.1,1.8);const lg=new THREE.Group();lg.position.y=.6;lg.rotation.x=-Math.PI/2;cg.add(lg);K.lattice(lg,mastTop-.6,s,s,O,O2,1.6,1);}
+ if(mini){ // 枠組足場の上に立つ小型機：足場の塔＋細いポール＋控え
+  const st=Math.max(1.8,mastTop-3.2),n=Math.round(st/1.8),sh=st/n,q=bw/2-.05;
+  [-q,q].forEach(x=>[-q,q].forEach(z=>{K.cyl(cg,.0215,.0215,st,8,x,st/2,z,Zn);K.box(cg,.15,.03,.15,x,.015,z,Dk);}));
+  for(let i=0;i<n;i++){const y=i*sh;[-q,q].forEach(z=>{K.rod(cg,V(-q,y+sh*.96,z),V(q,y+sh*.96,z),.043,Zn,true);K.rod(cg,V(-q,y+sh*.5,z),V(q,y+sh*.5,z),.034,Zn,true);});[-q,q].forEach(x=>{K.rod(cg,V(x,y+.1,-q),V(x,y+sh*.9,q),.027,Zn,true);K.rod(cg,V(x,y+.1,q),V(x,y+sh*.9,-q),.027,Zn,true);});if(i===n-1||i%2)K.box(cg,bw-.1,.04,bw-.1,0,y+sh*.98,0,K.mat(0xA9B1BB));}
+  K.cyl(cg,mr,mr,mastTop-st+1.6,18,0,st-1.6+(mastTop-st+1.6)/2,0,O);[st-1.5,st+.05].forEach(y=>{[0,Math.PI/2].forEach(r=>{const b=K.box(cg,bw*1.02,.1,.1,0,y,0,O2);b.rotation.y=r;});});
+  [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,b])=>K.rod(cg,V(a*q,st,b*q),V(0,st+1.9,0),.05,Zn,true));
+ }else{
+  // 基礎・ベース
+  K.box(cg,bw+.8,.3,bw+.8,0,.15,0,Cn);
+  [0,Math.PI/2].forEach(r=>{const b=K.box(cg,bw*1.35,.32,.3,0,.46,0,O2);b.rotation.y=r+Math.PI/4;});
+  [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([sx,sz2])=>K.box(cg,.42,.14,.42,sx*bw*.48,.37,sz2*bw*.48,Dk));
+  if(tube||col){const r=mr,mc=col?Zn:O,jt=col?4.5:3;
+   if(col){K.box(cg,r*2,mastTop-.6,r*2,0,.6+(mastTop-.6)/2,0,mc);K.box(cg,r*2+.3,.5,r*2+.3,0,.75,0,O2);}else{K.cyl(cg,r+.12,r+.2,.5,24,0,.75,0,O2);K.cyl(cg,r,r,mastTop-.6,28,0,.6+(mastTop-.6)/2,0,mc);}
+   for(let y=.6+jt;y<mastTop-1;y+=jt){if(col)K.box(cg,r*2+.12,.1,r*2+.12,0,y,0,O2);else{K.cyl(cg,r+.06,r+.06,.09,28,0,y,0,O2);for(let i=0;i<8;i++){const a=i*Math.PI/4;K.box(cg,.05,.16,.05,Math.cos(a)*(r+.04),y,Math.sin(a)*(r+.04),Dk);}}} // 継手とボルト
+   [-.2,.2].forEach(dx=>K.rod(cg,V(dx,.8,r+.2),V(dx,mastTop-1.2,r+.2),.035,Gy));
+   for(let y=1;y<mastTop-1.3;y+=.4)K.rod(cg,V(-.2,y,r+.2),V(.2,y,r+.2),.022,Gy);
+   for(let y=6;y<mastTop-2;y+=6){K.box(cg,1.1,.06,.8,0,y,r+.45,Gy);[-.53,.53].forEach(x=>{K.rod(cg,V(x,y,r+.83),V(x,y+1,r+.83),.03,Zn);K.rod(cg,V(x,y+1,r+.1),V(x,y+1,r+.83),.03,Zn);});K.rod(cg,V(-.53,y+1,r+.83),V(.53,y+1,r+.83),.03,Zn);}
+  }else{const s=clamp(bw*.62,1.1,1.8);const lg=new THREE.Group();lg.position.y=.6;lg.rotation.x=-Math.PI/2;cg.add(lg);K.lattice(lg,mastTop-.6,s,s,O,O2,1.6,1);}
+ }
  // 昇降装置（クライミングフレーム）
- const cf=tube?1.15:1.9;K.box(cg,cf,.12,cf,0,mastTop-3.0,0,O2);K.box(cg,cf,.12,cf,0,mastTop-.3,0,O2);
- [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([sx,sz2])=>K.rod(cg,V(sx*cf/2,mastTop-3,sz2*cf/2),V(sx*cf/2,mastTop-.3,sz2*cf/2),.07,O2));
+ if(!mini){const cf=tube||col?mr*2+.55:1.9,ch=3*Math.min(1,k+.1);K.box(cg,cf,.12,cf,0,mastTop-ch,0,O2);K.box(cg,cf,.12,cf,0,mastTop-.3,0,O2);K.box(cg,cf,.1,cf,0,mastTop-ch*.55,0,O2);
+  [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([sx,sz2])=>K.rod(cg,V(sx*cf/2,mastTop-ch,sz2*cf/2),V(sx*cf/2,mastTop-.3,sz2*cf/2),.08,O2));K.rod(cg,V(cf/2-.1,mastTop-ch,-cf/2),V(cf/2-.1,mastTop-.4,-cf/2),.11,St,true);}
  // 旋回体
- K.cyl(cg,.62,.62,.3,24,0,mastTop+.15,0,Dk);
+ const tr=mini?.2:Math.max(.62*k,mr+.14);K.cyl(cg,tr,tr,.3,24,0,mastTop+.15,0,Dk);
  const up=new THREE.Group();up.position.y=mastTop+.35;up.rotation.y=nv(c.jibRy,0)*D2R;cg.add(up);
- const tail=Math.max(1.6,nv(spec.tail,2.4));
- K.box(up,tail+1.3,.36,1.6,-(tail+1.3)/2+.9,.18,0,O);
- K.box(up,1.3,.9,1.2,-tail*.45,.81,0,O2);                      // 巻上・起伏ウインチ
- K.cyl(up,.32,.32,1.0,14,-tail*.45,.95,0,Dk,"z");
- for(let i=0;i<3;i++)K.box(up,.32,1.0,1.3,-tail+.2+i*.34,.86,0,Dk); // カウンターウエイト
- K.box(up,1.05,1.45,.95,.45,1.08,1.12,O);                        // 運転室
- K.box(up,.04,.7,.8,.98,1.25,1.12,Gl);K.box(up,.9,.65,.04,.45,1.25,1.6,Gl);K.box(up,1.09,.06,.99,.45,1.83,1.12,Wh);
+ const mc=new THREE.Group();mc.scale.setScalar(k);up.add(mc);
+ const tail=Math.max(1.6,nv(spec.tail,2.4)/k);
+ K.box(mc,tail+1.3,.3,.18,-(tail+1.3)/2+.9,.18,.7,O);K.box(mc,tail+1.3,.3,.18,-(tail+1.3)/2+.9,.18,-.7,O);K.box(mc,tail+1.25,.06,1.5,-(tail+1.3)/2+.9,.34,0,K.mat(0x9BA4AF));
+ K.box(mc,1.1,.3,1.1,-tail*.45,.5,0,O2);K.cyl(mc,.3,.3,.8,18,-tail*.45-.2,.92,0,Dk,"z");K.cyl(mc,.24,.24,.7,18,-tail*.45+.42,.86,0,Dk,"z");[-.44,.44].forEach(z=>K.cyl(mc,.37,.37,.05,20,-tail*.45-.2,.92,z,O2,"z"));K.box(mc,.5,.4,.35,-tail*.45-.2,.88,.68,Gy); // 巻上・起伏ウインチ
+ for(let i=0;i<3;i++)K.box(mc,.3,1.0,1.3,-tail+.2+i*.34,.88,0,i%2?Gy:Dk); // カウンターウエイト
+ for(let x=-tail+.1;x<.8;x+=.9)[-.76,.76].forEach(z=>K.rod(mc,V(x,.34,z),V(x,1.35,z),.035,Zn,true));[-.76,.76].forEach(z=>[.85,1.35].forEach(y=>K.rod(mc,V(-tail+.1,y,z),V(.5,y,z),.03,Zn,true))); // 手すり
+ if(spec.jib>=25){K.box(mc,1.05,1.45,.95,.45,1.08,1.28,O);K.box(mc,.04,.7,.8,.98,1.25,1.28,Gl);K.box(mc,.9,.65,.04,.45,1.25,1.76,Gl);K.box(mc,1.09,.06,.99,.45,1.83,1.28,Wh);}
+ else{K.box(mc,.55,.8,.3,-.2,.78,.56,Wh);K.box(mc,.4,.5,.02,-.2,.82,.72,Gy);} // 小型機は地上からの無線・押しボタン操作（運転室なし）→ 制御盤
  // Aフレーム
- const apex=V(-.35,3.0,0);
- [-.65,.65].forEach(zz=>{K.rod(up,V(.35,.36,zz),apex,.13,O2);K.rod(up,V(-tail+.6,.36,zz),apex,.11,O2);});
- K.cyl(up,.16,.16,.5,12,apex.x,apex.y,0,Dk,"z");
+ const apex=V(-.35*k,3.0*k,0),L1=(x,y,z)=>V(x*k,y*k,z*k);
+ [-.65,.65].forEach(zz=>{K.rod(up,L1(.35,.36,zz),V(apex.x,apex.y,zz*k*.25),.13*k,O2);K.rod(up,L1(-tail+.6,.36,zz),V(apex.x,apex.y,zz*k*.25),.11*k,O2);K.rod(up,L1(.1,1.3,zz*.9),L1(-tail*.55,1.3,zz*.9),.07*k,O2);});
+ K.cyl(up,.2*k,.2*k,.5*k,14,apex.x,apex.y,0,Dk,"z");
  // 起伏ジブ（ラチス）：footから +x 方向、jibAngで起伏
  const jp=new THREE.Group();jp.position.set(G.footX,G.footY,0);jp.rotation.z=G.a;up.add(jp);
  const jl=new THREE.Group();jl.rotation.y=Math.PI/2;jp.add(jl);
- const js=clamp(spec.jib*.045,.55,.95);K.lattice(jl,spec.jib,js,js,O,O2,1.25,.55);
- K.cyl(jp,.18,.18,.36,14,spec.jib,0,0,Dk,"z");
+ const js=mini?.24:clamp(spec.jib*.045,k<1?.4:.55,.95);K.lattice(jl,spec.jib,js,js,O,O2,mini?.5:1.25*Math.max(.7,k),.55);
+ K.cyl(jp,.18*Math.sqrt(k),.18*Math.sqrt(k),.36*k,14,spec.jib,0,0,Dk,"z");
  // 起伏ロープ（Aフレーム頂部→ジブ先端）
  const tip=V(G.tipX,G.tipY,0);[-.08,.08].forEach(zz=>K.rod(up,V(apex.x,apex.y,zz),V(tip.x,tip.y,zz),.03,Dk,true));
  // フック
@@ -257,7 +266,7 @@ function buildTower(cg,c,sz,ctx,K){
  if(ctx.seld&&!K.L&&!U._exporting){
   K.ring(cg,spec.work,0x3B82C4,.18,0,0,.25);
   K.ring(cg,G.reach,0x2F6FE0,.55,0,0,.35);
-  K.ring(cg,tail,0xD64545,.5,0,0,.2);
+  K.ring(cg,tail*k,0xD64545,.5,0,0,.2);
  }
  return "own";
 }

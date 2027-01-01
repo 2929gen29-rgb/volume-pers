@@ -137,7 +137,19 @@ const COBJ_TYPES={
    {key:"JCL015",label:"JCL015Ⅱ",w:2.5,d:2.5,h:14.3},
    {key:"JCL015_H",label:"北川 JCL015Ⅱ 高自立（自立ポール）",w:2.2,d:2.2,h:25.5},
    {key:"JCL021",label:"JCL021C・Ⅱ",w:2.8,d:2.8,h:14.4},
-   {key:"JCL022",label:"JCL022Ⅱ",w:3.0,d:3.0,h:30.5},
+   {key:"JCL022",label:"JCL022Ⅱ（ラチス表示）",w:3.0,d:3.0,h:30.5},
+   {key:"LC1000_7",label:"マツダ LC-1000-7（7m）",w:1.6,d:1.6,h:9.3},
+   {key:"LC1000_10",label:"マツダ LC-1000-10（10m）",w:1.8,d:1.8,h:12.4},
+   {key:"JCL008C_H",label:"JCL008C 高自立（10m）",w:2.0,d:2.0,h:19},
+   {key:"JCL010_H",label:"JCL010Ⅱ 高自立（10m）",w:2.1,d:2.1,h:19},
+   {key:"JCL012C_H",label:"JCL012C 高自立（12m）",w:2.2,d:2.2,h:19.5},
+   {key:"JCL07175_H",label:"JCL07175Ⅱ 高自立（17.5m）",w:2.2,d:2.2,h:26.5},
+   {key:"JCL021_H",label:"JCL021C 高自立（21m）",w:2.5,d:2.5,h:26.7},
+   {key:"JCL022_P",label:"JCL022Ⅱ ポール（22m）",w:2.8,d:2.8,h:30.5},
+   {key:"JCL030_P",label:"JCL030C ポール（30m）",w:3.4,d:3.4,h:30.8},
+   {key:"JCL055SK",label:"JCL055SK 角形マスト（31m）",w:3.4,d:3.4,h:35.3},
+   {key:"HUC450B",label:"ハイユニクレーン HUC-450B（足場用4.5m）",w:1.8,d:1.8,h:12},
+   {key:"NSA406",label:"スリングエース NSA-406（足場用6m）",w:1.8,d:1.8,h:12},
  ]},
  safepath:{label:"安全通路（カラーコーン＋バー）",color:0xF28C28,sizes:[
    {key:"6m",label:"6m",w:1.2,d:6,h:0.8},
@@ -237,15 +249,27 @@ const annotColor=(k)=>(ANNOT_COLORS.find(c=>c.key===k)||ANNOT_COLORS[0]).hex;
 const CRANE_SPECS={
  JCL008C:{label:"昭和 JCL008C（ジブ10m/0.8t）",jib:10,work:10,cap:0.8,tail:2.1},
  JCL010:{label:"昭和 JCL010Ⅱ（ジブ10m/1.0t）",jib:10,work:10,cap:1.0,tail:2.59},
- JCL015:{label:"昭和 JCL015Ⅱ（ジブ15m/1.0t）",jib:15,work:15,cap:1.0,tail:2.38,selfH:14.3,maxInstallH:51,maxLift:63},
+ JCL015:{label:"昭和 JCL015Ⅱ（ジブ15m/1.0t）",jib:15,work:15,cap:1.0,tail:2.38,selfH:14.3,maxInstallH:51,maxLift:63,mast:"tube",dia:.61,base:2.2,src:"PS建設 機材資料の寸法図（マスト径609.6mm・尾部2,380mm・自立高さ・設置高さ）"},
  JCL07175:{label:"昭和 JCL07175Ⅱ（ジブ17.5m/0.7t）",jib:17.5,work:17.5,cap:0.7,tail:2.38},
  JCL021:{label:"昭和 JCL021C・Ⅱ（ジブ21m/1.0t）",jib:21,work:21,cap:1.0,tail:2.95},
  JCL022:{label:"昭和 JCL022Ⅱ（ジブ22m/1.0t）",jib:22,work:22,cap:1.0,tail:2.58},
- JCL030:{label:"昭和 JCL030Ⅱ（ジブ30m/1.0t）",jib:30,work:30,cap:1.0,tail:2.865},
+ JCL030:{label:"昭和 JCL030Ⅱ（ジブ30m/1.0t）",jib:30,work:30,cap:1.0,tail:2.865,mast:"tube",dia:1.016,base:3.4,src:"ジンレック JCL-030C 寸法図（マスト径1,016mm・自立30.8m）／作業半径：昭和"},
  JCL040:{label:"昭和 JCL040Ⅱ（ジブ40m/1.0t）",jib:40,work:40,cap:1.0,tail:5.8},
  // 円筒マスト・高自立タイプ（北川鉄工所カタログ）：φ457〜610の丸マスト、ベース小、尾部短い
  JCL012C_H:{label:"北川 JCL012C高自立（ジブ12m/1.0t・自立19.5m・丸マスト）",jib:12,work:12,cap:1.0,tail:2.0,mast:"tube",selfH:19.5,base:3.5},
  JCL015_H:{label:"北川 JCL015Ⅱ高自立（ジブ15m/1.0t・自立25.5m・丸マスト）",jib:15,work:15,cap:1.0,tail:3.0,mast:"tube",selfH:25.5,maxInstallH:51,maxLift:63,base:2.2,src:"北川鉄工所 製品ページ（揚程・設置高さ）／自立高さ・作業半径はレンタル会社資料／マスト径・尾部は目安"},
+ // 自立ポール型の小型・中型（minH＝ここまで低くして置ける。selfH＝控えなしで立てられる最大の高さ）
+ LC1000_7:{label:"マツダ LC-1000-7（ジブ7m/1.0t・自立9.3m）",jib:7,work:7,cap:1.0,tail:1.3,mast:"tube",dia:.4,selfH:9.3,minH:5,maxInstallH:30,maxLift:37,base:1.6,k:.62,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安"},
+ LC1000_10:{label:"マツダ LC-1000-10（ジブ10m/1.0t・自立12.4m）",jib:10,work:10,cap:1.0,tail:1.6,mast:"tube",dia:.42,selfH:12.4,minH:5,maxInstallH:42,maxLift:50,base:1.8,k:.7,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安"},
+ JCL008C_H:{label:"北川 JCL008C 高自立（ジブ10m/0.8t・自立19m）",jib:10,work:10,cap:.8,tail:2.1,mast:"tube",dia:.457,selfH:19,minH:8,maxInstallH:53,maxLift:65,base:2.0,k:.8,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安"},
+ JCL010_H:{label:"北川 JCL010Ⅱ 高自立（ジブ10m/1.0t・自立19m）",jib:10,work:10,cap:1.0,tail:2.59,mast:"tube",dia:.508,selfH:19,minH:8,maxInstallH:53,maxLift:65,base:2.1,k:.9,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安"},
+ JCL07175_H:{label:"北川 JCL07175Ⅱ 高自立（ジブ17.5m/0.7t・自立26.5m）",jib:17.5,work:17.5,cap:.7,tail:2.38,mast:"tube",dia:.61,selfH:26.5,minH:10,maxInstallH:47,maxLift:58,base:2.2,src:"PS建設 機材資料（自立・設置高さ・揚程・マスト径）"},
+ JCL021_H:{label:"北川 JCL021C 高自立（ジブ21m/1.0t・自立26.7m）",jib:21,work:21,cap:1.0,tail:2.95,mast:"tube",dia:.66,selfH:26.7,minH:10,maxInstallH:66,maxLift:82,base:2.5,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安（設置高さは太陽建機レンタル）"},
+ JCL022_P:{label:"北川 JCL022Ⅱ（ジブ22m/1.0t・自立30.5m）",jib:22,work:22,cap:1.0,tail:2.58,mast:"tube",dia:.8,selfH:30.5,minH:12,maxInstallH:70,maxLift:90,base:2.8,src:"レンタル会社（昭和・建機サービス）の公開諸元／マストの太さ・尾部は目安（設置高さは太陽建機レンタル）"},
+ JCL030_P:{label:"北川 JCL030C（ジブ30m/1.0t・自立30.8m）",jib:30,work:30,cap:1.0,tail:4.25,mast:"tube",dia:1.016,selfH:30.8,minH:12,maxInstallH:73,maxLift:100,base:3.4,src:"ジンレック JCL-030C 寸法図（マスト径1,016mm・尾部R4,250）／設置高さ：太陽建機レンタル"},
+ JCL055SK:{label:"北川 JCL055SK（ジブ31m/1.2t・自立35.3m・角形マスト）",jib:31,work:31,cap:1.2,tail:4.2,mast:"column",dia:.9,selfH:35.3,minH:12,maxInstallH:75,maxLift:100,base:3.4,src:"北川鉄工所 製品ページ（作業半径・自立高さ・設置高さ）／マストの太さ・尾部は目安"},
+ HUC450B:{label:"ハイユニクレーン HUC-450B（足場用・4.5m/0.45t）",jib:4.5,work:4.5,cap:.45,tail:.8,mast:"mini",selfH:12,minH:6,maxInstallH:48,maxLift:50,base:1.8,k:.42,src:"昭和 製品一覧（定格荷重・作業半径・最大揚程）／形・足場との取付けは目安"},
+ NSA406:{label:"日工 スリングエース NSA-406（足場用・6m/0.4t）",jib:6,work:6,cap:.4,tail:.9,mast:"mini",selfH:12,minH:6,maxInstallH:48,maxLift:50,base:1.8,k:.46,src:"建機サービス 製品一覧（定格荷重・旋回半径・最大揚程）／形・足場との取付けは目安"},
  // 枠組足場上に自立する小型ジブクレーン（日工カタログ）
  NSA406A:{label:"日工 スリングエース NSA406A（ブーム6m/0.4t・全高10.6m）",jib:6,work:6,cap:0.4,tail:0.75,mast:"mini",selfH:10.6,base:0.9},
 };
@@ -2904,7 +2928,7 @@ window.editAnnotText=(i)=>{const a=U.annot[i];if(!a)return;const t=prompt("注�
 window.delAnnot=(i)=>{snapshot();U.annot.splice(i,1);if(U.sel==="an:"+i)U.sel=null;_selCamBase=null;_selCamKey=null;rebuild();renderPanel();};
 window.setCOSize=(i,key)=>{const c=U.cobj[i];if(!c)return;const sz=cobjSize(c.type,key);if(sz){snapshot();c.size=key;c.w=sz.w;c.d=sz.d;c.h=(c.type==="towercrane"?(craneSpec(key).selfH||sz.h):sz.h);if(c.type==="rough"||c.type==="pump"){if(c.boomPct==null)c.boomPct=60;if(c.boomAngle==null)c.boomAngle=45;if(c.boomRy==null)c.boomRy=0;if(c.outPct==null)c.outPct=80;}if(c.type==="towercrane"&&c.jibRy==null)c.jibRy=0;}rebuild();renderPanel();};
 window.setCOParam=(i,k,v)=>{const c=U.cobj[i];if(!c)return;const n=parseFloat(v);if(!isFinite(n))return;snapshot("co."+i+"."+k);c[k]=n;rebuildThrottled();};
-window.setCOHeight=(i,v)=>{const c=U.cobj[i];if(!c)return;const n=parseFloat(v);if(!isFinite(n))return;const spec=c.type==="towercrane"?craneSpec(c.size):null;const lo=spec&&spec.selfH?spec.selfH:0.1,hi=spec&&spec.maxInstallH?spec.maxInstallH:80;snapshot("co."+i+".h");c.h=Math.max(lo,Math.min(hi,n));rebuild();renderPanel();if(typeof renderMobile==="function")renderMobile();};
+window.setCOHeight=(i,v)=>{const c=U.cobj[i];if(!c)return;const n=parseFloat(v);if(!isFinite(n))return;const spec=c.type==="towercrane"?craneSpec(c.size):null;const lo=spec&&spec.selfH?(spec.minH||spec.selfH):0.1,hi=spec&&spec.maxInstallH?spec.maxInstallH:80;snapshot("co."+i+".h");c.h=Math.max(lo,Math.min(hi,n));rebuild();renderPanel();if(typeof renderMobile==="function")renderMobile();};
 window.selCO=(i)=>{U.sel="co:"+i;rebuild();renderPanel();};
 window.setPage=async(v)=>{U.under.page=v;await renderPdfPage();};
 
@@ -4582,7 +4606,7 @@ function renderSelCard(force){
   const outPct=Math.max(0,Math.min(100,numv(c.outPct,c.type==="pump"?85:70)));
   const boomLen=(szNow.boomMin!=null&&szNow.boomMax!=null)?(szNow.boomMin+(szNow.boomMax-szNow.boomMin)*boomPct/100):null;
   body=`<label class="f"><span>サイズ</span><select onchange="setCOSize(${i},this.value)">${(t.sizes||[]).map(s=>`<option value="${s.key}" ${c.size===s.key?"selected":""}>${s.label}</option>`).join("")}</select></label>
-   ${c.type==="towercrane"?rowSL("設置高さ m",numv(c.h,craneSpec(c.size).selfH),`(v)=>setCOHeight(${i},v)`,craneSpec(c.size).selfH,craneSpec(c.size).maxInstallH||51,.5):""}
+   ${c.type==="towercrane"?rowSL("設置高さ m",numv(c.h,craneSpec(c.size).selfH),`(v)=>setCOHeight(${i},v)`,craneSpec(c.size).minH||craneSpec(c.size).selfH,craneSpec(c.size).maxInstallH||51,.5):""}
    ${c.type==="towercrane"?rowSL("ジブ旋回 °",((numv(c.jibRy,0)%360)+360)%360,`(v)=>setCOParam(${i},\'jibRy\',v)`,0,359,1):""}
    ${c.type==="lsev"?rowSL("搬器高さ %",Math.max(8,Math.min(92,numv(c.carPct,45))),`(v)=>setCOParam(${i},'carPct',v)`,8,92,1):""}
    ${mech?`<div class="machine-controls"><small>WORKING CONFIGURATION</small>
@@ -4935,7 +4959,7 @@ function renderMobile(){
    if(s.kind==="co"){
     const co=U.cobj[s.i];
     h+=`<div class="ms-h">サイズ</div><div class="ms-wrap">${s.sizes.map(z=>`<button class="ms-chip ${s.cur===z.key?"on":""}" onclick="mSelSize('${z.key}')">${z.label}</button>`).join("")}</div>
-     ${co.type==="towercrane"?`<div class="ms-h">設置高さ</div><div class="ms-row"><input class="ms-height" type="number" step="0.5" min="${craneSpec(co.size).selfH||1}" max="${craneSpec(co.size).maxInstallH||51}" value="${numv(co.h,craneSpec(co.size).selfH||10)}" onchange="setCOHeight(${s.i},this.value)"> <span class="ms-unit">m</span></div>`:""}
+     ${co.type==="towercrane"?`<div class="ms-h">設置高さ</div><div class="ms-row"><input class="ms-height" type="number" step="0.5" min="${craneSpec(co.size).minH||craneSpec(co.size).selfH||1}" max="${craneSpec(co.size).maxInstallH||51}" value="${numv(co.h,craneSpec(co.size).selfH||10)}" onchange="setCOHeight(${s.i},this.value)"> <span class="ms-unit">m</span></div>`:""}
      <div class="ms-h">種類を変える</div><div class="ms-wrap">${Object.keys(COBJ_TYPES).filter(t=>!["walkzone","guard","obstacle"].includes(t)).map(t=>`<button class="ms-chip ${U.cobj[s.i].type===t?"on":""}" onclick="mSelType('${t}')">${COBJ_TYPES[t].label}</button>`).join("")}</div>`;
    }
    if(s.kind==="crane"){h+=`<div class="ms-h">機種</div><div class="ms-wrap">${Object.keys(CRANE_SPECS).map(m=>`<button class="ms-chip ${U.tw.craneModel===m?"on":""}" onclick="S('tw.craneModel','${m}');renderMobile()">${m}<small>半径${CRANE_SPECS[m].work}m</small></button>`).join("")}</div>`;}
