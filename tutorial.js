@@ -61,7 +61,7 @@ window.tutEnd=(step)=>{
  FLOW.guide=null;layer();document.body.classList.remove("flow-guide");
  if(T.i!==4)loadRealDemoState(false);
  if(typeof saveDraft==="function")saveDraft();
- FLOW.sub={};flowStart(step==null?6:step);
+ FLOW.sub={};flowStart(step==null?5:step);
 };
 window.startTutorial=()=>{
  loadRealDemoState(true);U.under.show=false;closeStart();
@@ -78,7 +78,7 @@ window.startTutorial=()=>{
    if(i===2)body=`<ol class="fp-steps">${[1,2,3,4].map((n,k)=>`<li class="${k<T.n?"done":k===T.n?"now":"next"}"><i>${k<T.n?"✓":n}</i><span>角 ${n}</span></li>`).join("")}</ol>`;
    if(i===4){const c=collectChecks(),n=l=>c.filter(x=>x.lv===l).length;
     body=phaseHtml("工程")+`<div class="ck-sum">${[["ng","要検討"],["warn","注意"],["ok","OK"]].map(([k,l])=>`<div class="ck-chip ${k} on"><b>${n(k)}</b><span>${l}</span></div>`).join("")}</div>`;
-    act=`<button class="fp-primary" onclick="tutEnd(5)">自由に置いてみる →<small>重機や仮設のミニチュアを、好きな所へ</small></button><button class="fp-secondary" onclick="tutEnd(6)">判定と検討シートを見る</button><button class="fp-link" onclick="tutEnd();v4NewProject()">自分の案件で始める</button>`;}
+    act=`<button class="fp-primary" onclick="tutEnd(5)">自由に置いてみる →<small>重機や仮設のミニチュアを、好きな所へ</small></button><button class="fp-link" onclick="tutEnd();v4NewProject()">自分の案件で始める</button>`;}
    return `${bar}<div class="fp-head"><small>体験 ${i+1} / ${G.length}</small><h1>${g.t}</h1><p>${g.p}</p></div>${body}${err}<div class="fp-grow"></div><div class="fp-actions">${act}${i<4?'<button class="fp-link" onclick="tutEnd()">とばして完成形を見る</button>':""}</div>`;
   }};
  flowStart(0);{const p=document.getElementById("flowpanel");if(p&&innerWidth<=820)p.style.setProperty("--fsh",Math.round(Math.max(innerHeight*.5,400))+"px");}go(0);requestAnimationFrame(loop);

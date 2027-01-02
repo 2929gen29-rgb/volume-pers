@@ -738,7 +738,7 @@ const endPtr=(e)=>{if(_middleCamId===e.pointerId){_middleCamId=null;_middleCamPa
 };
 el.addEventListener("pointerup",endPtr);el.addEventListener("pointercancel",endPtr);
 el.addEventListener("wheel",(e)=>{e.preventDefault(); _camTween=null;if(_selCamBase){_selCamBase=null;_selCamKey=null;} if((e.ctrlKey||e.metaKey)&&dragObj){setRy(dragObj.userData.dragKey,getRy(dragObj.userData.dragKey)+(e.deltaY>0?5:-5));rebuild();return;}
- ctrl.r=Math.min(800,Math.max(20,ctrl.r*(1+e.deltaY*.001)));},{passive:false});
+ ctrl.r=Math.min(800,Math.max(4,ctrl.r*(1+e.deltaY*.001)));},{passive:false});
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
 el.addEventListener("dblclick",(e)=>{
  if(U.polyInput.on&&U.polyInput.target==="road"&&U.polyInput.pts.length>=2){

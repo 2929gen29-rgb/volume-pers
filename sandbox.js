@@ -18,7 +18,8 @@ const MINI=[
 ];
 const LIST=MINI.flatMap(g=>g[2]);window.SANDBOX_LIST=LIST;
 const COLS=7,ROWS=Math.ceil(LIST.length/COLS);
-const S={cat:"tower",open:false,list:false,tip:true,news:null,base:null};
+const S={cat:"tower",open:false,list:false,tip:true,news:null,base:null,min:false};
+try{S.min=localStorage.getItem("bimgen_sb_min")==="1";}catch(e){}
 const ptr=new Map();let act=null,ring=null;
 
 /* ── データ ── */
@@ -108,7 +109,7 @@ document.addEventListener("pointerdown",e=>{
  e.stopPropagation();stopTween();U.auto=false;S.list=false;
  try{el.setPointerCapture(e.pointerId);}catch(_){}
  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptr.size===2){if(act&&act.t==="obj"&&act.moved)release();const p=[...ptr.values()];act={t:"two",d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),a:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),m:[(p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2]};return;}
+ if(ptr.size===2){if(act&&act.t==="obj"&&act.moved)release();const q=span([...ptr.values()]);act={t:"two",mode:null,s:q,...q};return;}
  if(ptr.size>2)return;
  if(e.button===2){act={t:"orbit"};return;}
  S._tapNb=null;let k=pick(e);
@@ -117,10 +118,7 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("pointermove",e=>{
  const q=ptr.get(e.pointerId);if(!q)return;if(!active()){ptr.clear();act=null;return;}
  e.stopPropagation();const px=q.x,py=q.y;q.x=e.clientX;q.y=e.clientY;if(!act)return;
- if(act.t==="two"){const p=[...ptr.values()];if(p.length<2)return;
-  const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),a=Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),m=[(p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2];
-  let da=a-act.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
-  ctrl.r=Math.min(600,Math.max(14,ctrl.r*act.d/Math.max(20,d)));ctrl.theta-=da;slide(act.m[0],act.m[1],m[0],m[1]);act.d=d;act.a=a;act.m=m;return;}
+ if(act.t==="two"){two([...ptr.values()]);return;}
  if(act.t==="orbit"){orbit(e.clientX-px,e.clientY-py);return;}
  if(!act.moved){if(Math.hypot(e.clientX-act.sx,e.clientY-act.sy)<(e.pointerType==="touch"?9:4))return;act.moved=true;
   if(act.t==="obj"){snapshot();act.k=adopt(act.k);const c=obj(act.k),g=gp(act.sx,act.sy);act.off=[numv(c.x,0)-g.x,numv(c.z,0)-g.z];U.sel=act.k;S.open=false;document.body.classList.add("sb-hold");ui();}}
@@ -129,6 +127,42 @@ document.addEventListener("pointermove",e=>{
 },true);
 const far=g=>!isFinite(g.x)||Math.hypot(g.x-ctrl.cx,g.z-ctrl.cz)>400;
 function slide(x0,y0,x1,y1){const a=gp(x0,y0),b=gp(x1,y1);if(far(a)||far(b)){panBy(x0-x1,y0-y1);return;}const m=ctrl.r*.2,c=v=>Math.max(-m,Math.min(m,v));ctrl.cx-=c(b.x-a.x);ctrl.cz-=c(b.z-a.z);}
+/* 2本指：そろえて滑らせる＝見る向き（左右で回る・上下で傾く）／開閉・ひねり＝拡大と回転（指の間の場所を中心に） */
+const span=p=>({d:Math.max(20,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)),a:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),m:[(p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2]});
+const turn=(a,b)=>{let d=a-b;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d;};
+function two(p){
+ if(p.length<2)return;const q=span(p),o=act.s,pinch=Math.abs(q.d-o.d),tw=Math.abs(turn(q.a,o.a))*q.d/2,mv=Math.hypot(q.m[0]-o.m[0],q.m[1]-o.m[1]);
+ if(!act.mode){if(Math.max(pinch,tw,mv)<12)return;act.mode=mv>Math.max(pinch,tw)?"look":"zoom";if(act.mode==="zoom")act.at=spot(o.m[0],o.m[1]);Object.assign(act,q);return;}
+ if(act.mode==="look"&&pinch>60){act.mode="zoom";act.at=spot(q.m[0],q.m[1]);}
+ if(act.mode==="look")orbit(q.m[0]-act.m[0],q.m[1]-act.m[1]);
+ else{zoomAt(act.at,act.d/q.d);ctrl.theta-=turn(q.a,act.a);stick(act.at,q.m[0],q.m[1]);}
+ Object.assign(act,q);
+}
+/* 拡大は「見ている所」へ寄る：画面上のその点（建物・置いた物・地面）を動かさずに近づく */
+const NEAR=2.5,FAR=600;
+function spot(x,y){
+ const r=el.getBoundingClientRect();rc.setFromCamera({x:(x-r.left)/r.width*2-1,y:1-(y-r.top)/r.height*2},camera);
+ const h=rc.intersectObjects(Object.values(dragMap),true).find(h=>h.object.isMesh&&!(h.object.material&&h.object.material.transparent&&h.object.material.opacity<.35)&&!/Ring|Plane/.test(h.object.geometry.type));
+ if(h){let o=h.object,k=null;while(o&&!k){k=o.userData&&o.userData.dragKey;o=o.parent;}return {x:h.point.x,y:Math.max(0,h.point.y),z:h.point.z,k};}
+ const g=gp(x,y);return far(g)?{x:ctrl.cx,y:ctrl.ty,z:ctrl.cz}:{x:g.x,y:0,z:g.z};
+}
+function zoomed(at,k,r0){const a=ctrl,r=Math.min(FAR,Math.max(NEAR,(r0||a.r)*k)),q=r/a.r;return {r,cx:at.x+(a.cx-at.x)*q,cz:at.z+(a.cz-at.z)*q,ty:Math.min(80,Math.max(.4,at.y+(a.ty-at.y)*q))};}
+function zoomAt(at,k){Object.assign(ctrl,zoomed(at,k));}
+/* つまんだ点が、いつも指の間に来るように合わせる */
+function stick(at,x,y){
+ const c=ctrl,r=el.getBoundingClientRect();camera.position.set(c.cx+c.r*Math.sin(c.phi)*Math.cos(c.theta),c.ty+c.r*Math.cos(c.phi),c.cz+c.r*Math.sin(c.phi)*Math.sin(c.theta));camera.lookAt(c.cx,c.ty,c.cz);camera.updateMatrixWorld();
+ rc.setFromCamera({x:(x-r.left)/r.width*2-1,y:1-(y-r.top)/r.height*2},camera);const d=rc.ray.direction,o=rc.ray.origin;if(d.y>-.06)return;const t=(at.y-o.y)/d.y;if(!(t>0)||t>c.r*6)return;c.cx+=at.x-(o.x+d.x*t);c.cz+=at.z-(o.z+d.z*t);
+}
+let _wz=null;
+document.addEventListener("wheel",e=>{if(!active()||e.target!==el)return;e.preventDefault();e.stopPropagation();stopTween();U.auto=false;
+ if(!_wz||e.timeStamp-_wz.t>250||Math.hypot(e.clientX-_wz.x,e.clientY-_wz.y)>6)_wz={at:spot(e.clientX,e.clientY),x:e.clientX,y:e.clientY};_wz.t=e.timeStamp;
+ zoomAt(_wz.at,Math.exp(Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?30:1)))*.0016));},{capture:true,passive:false});
+/* 2回押す：置いた物ならそれが画面に収まる大きさまで寄る／地面ならその場所へ2倍 */
+function closeUp(k,x,y){
+ const c=obj(k);if(!c){const p=spot(x,y);if(p.k&&/^blk:/.test(p.k))return;cameraTween(zoomed(p,.5),320);return;}
+ const g=dragMap[k],b=new THREE.Box3();if(g)g.traverse(o=>{if(o.isMesh&&!/Ring|Plane/.test(o.geometry.type)&&!(o.material.transparent&&o.material.opacity<.35))b.expandByObject(o);});if(b.isEmpty())return;
+ const s=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3());cameraTween({cx:m.x,cz:m.z,ty:Math.max(.4,m.y),r:Math.max(4,Math.max(s.x,s.y*1.25,s.z)*2.1)},420);
+}
 function orbit(dx,dy){ctrl.theta-=dx*.006;ctrl.phi=Math.min(1.5,Math.max(.02,ctrl.phi-dy*.004));FLOW.view=ctrl.phi<.2?"top":"bird";}
 function over(e){const o=e.clientY>trayTop();if(act.over!==o){act.over=o;document.body.classList.toggle("sb-bin",o);ui();}}
 function release(){
@@ -143,6 +177,8 @@ function up(e){
  if(!act)return;if(act.t==="two"){if(!ptr.size)act=null;return;}
  if(act.moved){release();return;}
  const a=act;act=null;if(a.t==="orbit"||e.type==="pointercancel")return;
+ const L=S._last;S._last={t:e.timeStamp,x:e.clientX,y:e.clientY};
+ if(L&&e.timeStamp-L.t<420&&Math.hypot(e.clientX-L.x,e.clientY-L.y)<26){S._last=null;closeUp(a.k||S._tapNb||null,e.clientX,e.clientY);return;}
  let k=a.k||S._tapNb||null;if(k)k=adopt(k);
  if(U.sel!==k||!k){U.sel=k;S.open=false;rebuild();}ui();
 }
@@ -188,7 +224,9 @@ function aim(c,x,z){
 }
 function grip(id,fn){
  let b=$("#"+id);if(b)return b;b=document.createElement("button");b.id=id;b.className="sb-grip";document.body.appendChild(b);
- b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();snapshot();stopTween();b.setPointerCapture(e.pointerId);b._on=true;document.body.classList.add("sb-turn");});
+ b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();
+  const L=S._last;if(L&&e.timeStamp-L.t<420&&Math.hypot(e.clientX-L.x,e.clientY-L.y)<26){S._last=null;closeUp(U.sel,e.clientX,e.clientY);return;}   // 選んだ直後に出たつまみの上で2回目を押した場合
+  snapshot();stopTween();b.setPointerCapture(e.pointerId);b._on=true;document.body.classList.add("sb-turn");});
  b.addEventListener("pointermove",e=>{if(!b._on)return;const g=gp(e.clientX,e.clientY);if(!far(g))fn(g);});
  const end=()=>{if(!b._on)return;b._on=false;document.body.classList.remove("sb-turn");shade(null);S.tip=false;done(true);};b.addEventListener("pointerup",end);b.addEventListener("pointercancel",end);return b;
 }
@@ -210,7 +248,7 @@ function grips(){
 /* ── 画面の部品 ── */
 const thumb=i=>`<i class="sb-pic" style="background-position:${(i%COLS)/(COLS-1)*100}% ${ROWS>1?Math.floor(i/COLS)/(ROWS-1)*100:0}%"></i>`;
 const PH=[["demo","解体"],["retain","山留め"],["pile","杭"],["steel","鉄骨"],["build","躯体"],["plan","完成"]];
-const ic={turnL:"M9 7H4V2M4 7a9 9 0 1 1-1 7",turnR:"M15 7h5V2M20 7a9 9 0 1 0 1 7",more:"M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"};
+const ic={more:"M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"};
 const svg=p=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function setHtml(id,html,cls){let d=$("#"+id);if(!html){if(d)d.remove();return null;}if(!d){d=document.createElement("div");d.id=id;document.body.appendChild(d);}d.className=cls||"";if(d._h!==html){d._h=html;d.innerHTML=html;}return d;}
 function ui(){
@@ -218,19 +256,18 @@ function ui(){
  if(!S.base)judge();
  const n=l=>S.base.filter(c=>c.lv===l).length,k=U.sel,c=obj(k),hold=!!(act&&act.moved&&act.t==="obj");
  const r0=$("#sb-tray .sb-row"),sx0=r0?r0.scrollLeft:0;
- const tray=setHtml("sb-tray",`<div class="sb-cats" role="tablist">${MINI.map(g=>`<button role="tab" aria-selected="${S.cat===g[0]}" class="${S.cat===g[0]?"on":""}" onclick="sbCat('${g[0]}')">${g[1]}</button>`).join("")}</div>
-  <div class="sb-row" role="list">${MINI.find(g=>g[0]===S.cat)[2].map(m=>{const i=LIST.indexOf(m),on=(m[0]==="fence"&&U.tw.fence)||(m[0]==="scaffold"&&U.tw.scaffold);return `<button class="sb-it${on?" on":""}" role="listitem" data-i="${i}" data-m="${m[0]}|${m[1]}" onclick="sbTap(${i})">${thumb(i)}<b>${m[2]}</b></button>`;}).join("")}</div><div class="sb-bar" aria-hidden="true"><button tabindex="-1" data-d="-1">‹</button><div class="sb-track"><i></i></div><button tabindex="-1" data-d="1">›</button></div><div class="sb-binmsg">ここで離すと片付けます</div>`);
+ const tray=setHtml("sb-tray",`<div class="sb-cats" role="tablist">${MINI.map(g=>`<button role="tab" aria-selected="${S.cat===g[0]}" class="${S.cat===g[0]?"on":""}" onclick="sbCat('${g[0]}')">${g[1]}</button>`).join("")}<button class="sb-fold" aria-expanded="${!S.min}" onclick="sbFold()"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 ${S.min?"15l6-6 6 6":"9l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${S.min?"重機・車両などの一覧を出す":"<span>一覧を</span>しまう"}</button></div>
+  <div class="sb-row" role="list">${MINI.find(g=>g[0]===S.cat)[2].map(m=>{const i=LIST.indexOf(m),on=(m[0]==="fence"&&U.tw.fence)||(m[0]==="scaffold"&&U.tw.scaffold);return `<button class="sb-it${on?" on":""}" role="listitem" data-i="${i}" data-m="${m[0]}|${m[1]}" onclick="sbTap(${i})">${thumb(i)}<b>${m[2]}</b></button>`;}).join("")}</div><div class="sb-bar" aria-hidden="true"><button tabindex="-1" data-d="-1">‹</button><div class="sb-track"><i></i></div><button tabindex="-1" data-d="1">›</button></div><div class="sb-binmsg">ここで離すと片付けます</div>`,S.min?"min":"");
  {const r=tray&&tray.querySelector(".sb-row");if(r&&r!==r0)r.scrollLeft=tray._cat===S.cat?sx0:0;if(tray)tray._cat=S.cat;bar();}
  setHtml("sb-top",`<button class="sb-judge ${n("ng")?"ng":n("warn")?"warn":"ok"}" aria-expanded="${S.list}" onclick="sbList()">${n("ng")||n("warn")?`<span>要検討 <b>${n("ng")}</b></span><span>注意 <b>${n("warn")}</b></span>`:"<span>問題なし</span>"}</button>
   <label class="sb-phase"><span>工程</span><select aria-label="工程" onchange="sbPhase(this.value)">${PH.map(([a,b])=>`<option value="${a}" ${U.tw.mode===a?"selected":""}>${b}</option>`).join("")}</select></label>
-  <button class="sb-next" onclick="flowGo(6)">検討へ →</button>
-  ${S.list?`<div class="sb-list">${S.base.length?S.base.slice(0,8).map((x,i)=>`<button onclick="sbSee(${i})"><em class="${x.lv}">${x.lv==="ng"?"要検討":"注意"}</em><span><b>${E(x.label)}</b><small>${E(x.val)}</small></span></button>`).join(""):"<p>要検討・注意の項目はありません。</p>"}</div>`:""}`);
+  ${S.list?`<div class="sb-list">${S.base.length?S.base.slice(0,8).map((x,i)=>`<button onclick="sbSee(${i})"><em class="${x.lv}">${x.lv==="ng"?"要検討":"注意"}</em><span><b>${E(x.label)}</b><small>${E(x.val)}</small></span></button>`).join(""):"<p>要検討・注意の項目はありません。</p>"}<button class="sb-more" onclick="flowGo(6)">くわしい検証を開く →</button></div>`:""}`);
  if(tray)document.documentElement.style.setProperty("--sbt",tray.offsetHeight+"px");
  const top=(FLOW.view||"bird")==="top";
- setHtml("sb-side",`<button onclick="sbView()">${top?"立体":"真上"}</button><button aria-label="左へ回り込む" onclick="sbTurn(-1)">${svg(ic.turnL)}</button><button aria-label="右へ回り込む" onclick="sbTurn(1)">${svg(ic.turnR)}</button><button aria-label="くわしい設定" onclick="flowSub('phase')">${svg(ic.more)}</button><button onclick="sbClear()">全部<br>片付け</button>`);
+ setHtml("sb-side",`<button onclick="sbView()">${top?"立体":"真上"}</button><button id="sb-dial" aria-label="向きを変える。引くと回り、押すと45度回ります" title="引くと回る・押すと45度">${'<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><circle cx="28" cy="28" r="21" fill="none" stroke="#C9D4E3" stroke-width="5" stroke-dasharray="2.5 6.75"/><path d="M28 2.5l5.5 9h-11z" fill="#1F5FD6"/><path d="M19 28h18M23 24l-4 4 4 4M33 24l4 4-4 4" fill="none" stroke="#13213A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</button><button aria-label="くわしい設定" onclick="flowSub('phase')">${svg(ic.more)}</button><button onclick="sbClear()">全部<br>片付け</button>`);
  setHtml("sb-act",c&&!hold&&!S.open?`<b>${E(nameOf(k))}</b><button onclick="sbDup()">複製</button>${k.startsWith("co:")?'<button onclick="sbCard(true)">調整</button>':""}<button class="del" onclick="sbDel()">片付ける</button>`:"");
  setHtml("sb-card",c&&S.open&&k.startsWith("co:")?flowSelCard():"");
- const say=S.news&&!hold?`<div class="${S.news.lv}"><em>${{ng:"要検討",warn:"注意",ok:"OK"}[S.news.lv]}</em><b>${E(S.news.t)}</b><span>${E(S.news.v)}</span></div>`:hold?(act.over?"":`<div>離すと置きます。トレイに戻すと片付きます</div>`):S.tip&&!c?"<div>下のミニチュアを上へ引き出して置きます。押すだけでも置けます</div>":c&&tipPos(c)&&!S.aimed?"<div>青い丸を引っ張ると、ブームが動きます</div>":"";
+ const say=S.news&&!hold?`<div class="${S.news.lv}"><em>${{ng:"要検討",warn:"注意",ok:"OK"}[S.news.lv]}</em><b>${E(S.news.t)}</b><span>${E(S.news.v)}</span></div>`:hold?(act.over?"":`<div>離すと置きます。トレイに戻すと片付きます</div>`):S.tip&&!c?S.min?"<div>下の「一覧を出す」を押すと、置ける物が並びます</div>":`<div>下から引き出して置きます。${matchMedia("(pointer:coarse)").matches?"2本指で滑らせると向きが変わります":"右ドラッグで向き、ホイールで拡大"}</div>`:c&&tipPos(c)&&!S.aimed?"<div>青い丸を引っ張ると、ブームが動きます</div>":"";
  setHtml("sb-say",say);
 }
 /* 一覧の横スクロールバー：つまみを引く・帯を押す・‹ ›・マウスのホイールで動く */
@@ -249,7 +286,19 @@ document.addEventListener("pointerdown",e=>{
  const mv=ev=>{if(ev.pointerId===e.pointerId)go(ev.clientX);},up=ev=>{if(ev.pointerId!==e.pointerId)return;t.classList.remove("on");removeEventListener("pointermove",mv,true);removeEventListener("pointerup",up,true);removeEventListener("pointercancel",up,true);};
  addEventListener("pointermove",mv,true);addEventListener("pointerup",up,true);addEventListener("pointercancel",up,true);
 });
+// 2回押しの2回目が、選んだ直後に出た「複製・片付ける」に当たっても、そちらは動かさずに寄る
+document.addEventListener("click",e=>{const L=S._last;if(!active()||!L||!e.target.closest||!e.target.closest("#sb-act"))return;if(e.timeStamp-L.t<420&&Math.hypot(e.clientX-L.x,e.clientY-L.y)<26){e.preventDefault();e.stopPropagation();S._last=null;closeUp(U.sel,e.clientX,e.clientY);}},true);
 window.sbUi=()=>{if(active()&&!S.base)judge();ui();};
+window.sbFold=()=>{S.min=!S.min;try{localStorage.setItem("bimgen_sb_min",S.min?"1":"");}catch(e){}ui();if(window.flowCenterView)flowCenterView();};
+/* 向きダイヤル：親指1本で、左右に引くと回り、上下に引くと傾く。押すだけなら45度 */
+document.addEventListener("pointerdown",e=>{
+ const b=e.target.closest&&e.target.closest("#sb-dial");if(!b||(e.pointerType==="mouse"&&e.button))return;e.preventDefault();stopTween();U.auto=false;try{b.setPointerCapture(e.pointerId);}catch(_){}
+ let x=e.clientX,y=e.clientY,far=0;b.classList.add("on");
+ const mv=v=>{if(v.pointerId!==e.pointerId)return;const dx=v.clientX-x,dy=v.clientY-y;far+=Math.hypot(dx,dy);x=v.clientX;y=v.clientY;if(far>4)orbit(dx*2.2,dy*1.6);},
+ fin=v=>{if(v.pointerId!==e.pointerId)return;b.classList.remove("on");b.removeEventListener("pointermove",mv);b.removeEventListener("pointerup",fin);b.removeEventListener("pointercancel",fin);if(far<=4&&v.type==="pointerup")sbTurn(1);ui();};
+ b.addEventListener("pointermove",mv);b.addEventListener("pointerup",fin);b.addEventListener("pointercancel",fin);
+});
+document.addEventListener("keydown",e=>{if(active()&&document.activeElement&&document.activeElement.id==="sb-dial"&&/^(Enter| |ArrowRight|ArrowLeft)$/.test(e.key)){e.preventDefault();e.stopPropagation();sbTurn(e.key==="ArrowLeft"?-1:1);}},true);
 window.sbCat=k=>{S.cat=k;ui();};
 window.sbList=()=>{S.list=!S.list;ui();};
 window.sbCard=v=>{S.open=!!v;ui();};
@@ -262,7 +311,7 @@ window.sbDup=()=>{const k=U.sel,c=obj(k);if(!c)return;snapshot();const d=JSON.pa
 window.sbDel=()=>{snapshot();drop1();};
 window.sbClear=()=>{if(!U.cobj.length&&!U.tw.fence&&!U.tw.scaffold&&!U.tw.crane)return;snapshot();U.cobj=[];["fence","scaffold","crane","ev","mixer","rough"].forEach(k=>U.tw[k]=false);U.sel=null;S.open=false;S.tip=true;done();toast("全部片付けました。「戻す」で元に戻せます","ok");};
 window.sbEnter=()=>{S.base=null;S.news=null;S.open=false;S.list=false;S.tip=true;FLOW.view="bird";judge();ui();};
-(function loop(){grips();const s=$("#sb-tip2");if(s&&s._on)S.aimed=true;requestAnimationFrame(loop);})();
+(function loop(){grips();const dl=$("#sb-dial");if(dl)dl.firstChild.style.transform=`rotate(${((ctrl.theta-Math.PI/2)*180/Math.PI).toFixed(1)}deg)`;const s=$("#sb-tip2");if(s&&s._on)S.aimed=true;requestAnimationFrame(loop);})();
 
 /* スタート画面から直接：広めの敷地に建物が1つだけの、まっさらな状態 */
 window.openSandbox=()=>{

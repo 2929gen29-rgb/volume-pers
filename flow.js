@@ -1,5 +1,5 @@
 /* BimGen flow.js — 本体の画面（PC・スマホ共通）
-   案件 → 地図 → 図面 → 重ねる → なぞる → 仮設 → 検討。各ステップの上部タブの中身は pages.js、体験チュートリアルは tutorial.js。
+   案件 → 地図 → 図面 → 重ねる → なぞる → 仮設（サンドボックス＝最終画面）。検証はメニューから任意で開く。各ステップの上部タブの中身は pages.js、体験チュートリアルは tutorial.js。
    既存の関数（fetchGeo / loadGsiMap / loadUnderFile / startUnderCrop / startDraw など）を順番に呼ぶ「案内役」。
    U の既存キーは変えない。フローの進行状態は保存しない（FLOW 変数のみ）。 */
 (function(){
@@ -10,9 +10,10 @@ const STEPS=[
  {key:"draw", label:"図面"},
  {key:"align",label:"重ねる"},
  {key:"trace",label:"なぞる"},
- {key:"temp", label:"仮設"},
- {key:"check",label:"検討"},
+ {key:"temp", label:"仮設"},      // 最終画面＝サンドボックス
+ {key:"check",label:"検証"},      // 手順には出さない（メニューから任意で開く）
 ];
+const CHECK=STEPS.length-1;
 const FLOW={on:false,step:0,busy:false,err:"",align:{pts:[]},trace:"site",sig:"",src:"",cal:{on:false,pts:[],done:false,unit:"mm"}};
 window.FLOW=FLOW;FLOW.sub={};
 const $=(s)=>document.querySelector(s);
@@ -70,7 +71,7 @@ function goStep(i){
 }
 window.flowGo=goStep;
 window.flowRefresh=()=>{if(FLOW.on)renderFlow(true);};
-// スマホ縦：今の手順を押すと、7つの手順が一覧で開く（PCは常に並んでいる）
+// スマホ縦：今の手順を押すと、手順が一覧で開く（PCは常に並んでいる）
 window.flowSteps=(i)=>{if(isNarrow()&&!FLOW.guide)$("#flowbar").classList.toggle("open");else goStep(i);};
 document.addEventListener("pointerdown",(e)=>{const b=$("#flowbar.open");if(b&&!e.target.closest(".fb-steps"))b.classList.remove("open");},true);
 document.addEventListener("click",(e)=>{const b=$("#flowbar.open");if(b&&e.target.closest(".fs:not(.now)"))b.classList.remove("open");});
@@ -429,10 +430,11 @@ window.flowRoadW=(v)=>{U.road.w=+v;const last=(U.roads||[])[U.roads.length-1];if
 
 /* ───────── 描画 ───────── */
 function stepper(){
- return STEPS.map((s,i)=>{
+ const L=STEPS.filter(s=>s.key!=="check"||FLOW.step===CHECK);
+ return L.map((s,i)=>{
   const st=i<FLOW.step?"done":i===FLOW.step?"now":"next";
-  const dot=st==="done"?'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>':(i+1);
-  return `<button class="fs ${st}" onclick="${st==="now"?"flowSteps":"flowGo"}(${i})" ${i>FLOW.step+1&&i<5?"disabled":""}><i>${dot}</i><span>${s.label}</span></button>`+(i<STEPS.length-1?'<b class="fs-line"></b>':"");
+  const dot=st==="done"?'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>':i===CHECK?"✓":(i+1);
+  return `<button class="fs ${st}" onclick="${st==="now"?"flowSteps":"flowGo"}(${i})" ${i>FLOW.step+1&&i<5?"disabled":""}><i>${dot}</i><span>${s.label}</span></button>`+(i<L.length-1?'<b class="fs-line"></b>':"");
  }).join("");
 }
 function hintText(){
@@ -573,14 +575,14 @@ function checkPanel(head,err){
  try{const all=Object.entries(OJT_CHECKS).flatMap(([tab,arr])=>arr.map(i=>Object.assign({tab},i)));const done=all.filter(i=>U.ojt&&U.ojt[i.k]).length;
   ojt=`<details class="fp-ojt"${FLOW._ojtOpen?" open":""} ontoggle="FLOW._ojtOpen=this.open"><summary><span>OJT検討項目</span><b>${done} / ${all.length}</b><i style="--p:${all.length?done/all.length*100:0}%"></i></summary>
    ${all.map(i=>`<label class="ojt-r${U.ojt&&U.ojt[i.k]?" done":""}"><input type="checkbox" ${U.ojt&&U.ojt[i.k]?"checked":""} onchange="flowOjt('${i.k}',this.checked)"><span>${esc(i.t)}<small>${esc(i.how||"")}　OJT ${esc(i.src||"")}</small></span></label>`).join("")}</details>`;}catch(e){}
- return head("検討して出力する","判定は目安です。気になる項目は「3Dで見る」で確かめ、「直す」でその画面へ戻れます。終わったら検討シートや画像に出力します。")+
+ return head("くわしい検証","判定は目安です。気になる項目は「3Dで見る」で確かめ、「直す」でその画面へ戻れます。検討シートや画像もここから出力します。")+
   phaseHtml("工程（どの時点で判定するか）")+
   `<div class="ck-sum">${chip("ng","要検討",n.ng)}${chip("warn","注意",n.warn)}${chip("ok","OK",n.ok)}${chip("all","すべて",cs.length)}</div>
    <div class="ck-list">${cards}</div>
    ${rr?`<div class="fp-block"><div class="fp-bh"><span>重機の作業半径</span><small>今 / 最大（カタログ）</small></div><div class="fr-list">${rr}</div></div>`:""}
    <div class="fp-block"><div class="fp-bh"><span>出力</span></div><div class="out-grid">${outs}</div></div>
    ${ojt}${err}<div class="fp-grow"></div>
-   <div class="fp-actions"><button class="fp-primary" onclick="exportSheet()">検討シートを出力<small>A4横・印刷またはPDFに保存できます</small></button>
+   <div class="fp-actions"><button class="fp-primary" onclick="flowGo(5)">← サンドボックスに戻る</button><button class="fp-secondary" onclick="exportSheet()">検討シートを出力（A4横・PDF）</button>
     <button class="fp-link" onclick="flowOldCheck()">従来の検討画面（全項目の一覧）</button></div>`;
 }
 window.flowCkFilter=(k)=>{FLOW.ckf=(FLOW.ckf===k&&k!=="all")?"todo":k;renderFlow(true);};
@@ -669,16 +671,16 @@ function panelHtml(){
 window.flowShow=()=>{FLOW.on=true;document.body.classList.add("flow");renderFlow(true);};
 function _panelHtml(){
  const k=STEPS[FLOW.step].key,n=FLOW.step+1;
- const head=(t,l)=>`<div class="fp-head"><small>STEP ${n} / 7</small><h1>${t}</h1><p>${l}</p></div>`+subnav(k);
+ const head=(t,l)=>`<div class="fp-head">${k==="check"?`<button class="fp-back" onclick="flowGo(5)">← サンドボックスに戻る</button>`:`<small>STEP ${n} / ${CHECK}</small>`}<h1>${t}</h1><p>${l}</p></div>`+subnav(k);
  const err=FLOW.err?`<div class="fp-err" role="alert">${esc(FLOW.err)}</div>`:"";
  const sub=subOf(k);
  if(isBox())return "";
  if(sub!=="main"&&typeof window.flowPage==="function"){
   const pg=window.flowPage(k,sub);
-  if(pg){const last=FLOW.step>=STEPS.length-1,mainL=(SUBS[k].find(x=>x[0]==="main")||[])[1];
+  if(pg){const last=k==="check",mainL=(SUBS[k].find(x=>x[0]==="main")||[])[1];
    return head(pg.t,pg.l)+`<div class="pg">${pg.html}</div>`+err+`<div class="fp-grow"></div><div class="fp-actions">`+
-    (last?`<button class="fp-primary" onclick="exportSheet()">検討シートを出力<small>A4横・印刷またはPDFに保存できます</small></button>`:`<button class="fp-primary" onclick="flowGo(${FLOW.step+1})">次へ：${STEPS[FLOW.step+1].label} →</button>`)+
-    `<button class="fp-link" onclick="flowSub('main')">← ${mainL}に戻る</button></div>`;}
+    (last?`<button class="fp-primary" onclick="exportSheet()">検討シートを出力<small>A4横・印刷またはPDFに保存できます</small></button>`:k==="temp"?`<button class="fp-primary" onclick="flowSub('main')">← サンドボックスに戻る</button>`:`<button class="fp-primary" onclick="flowGo(${FLOW.step+1})">次へ：${STEPS[FLOW.step+1].label} →</button>`)+
+    (k==="temp"?"":`<button class="fp-link" onclick="flowSub('main')">← ${mainL}に戻る</button>`)+"</div>";}
  }
  const busy=FLOW.busy?" disabled":"";
  if(k==="case"){
@@ -821,6 +823,8 @@ function renderFlow(force){
   <nav class="fb-steps" aria-label="作業の手順">${stepper()}</nav>
   <div class="fb-right">${FLOW.guide?`<button onclick="tutEnd()">体験を終わる</button>`:`<button onclick="flowUndo()" title="元に戻す（Ctrl+Z）" aria-label="元に戻す">↶<span> 戻す</span></button><button onclick="saveProjectJSON()">保存</button>
    <details class="fb-menu"><summary>メニュー</summary><div role="menu">
+    ${FLOW.step===CHECK?"":`<button role="menuitem" onclick="flowGo(${CHECK})">くわしい検証<small>判定の一覧・道路使用・斜線と日影</small></button>`}
+    <button role="menuitem" onclick="exportSheet()">検討シートを出力<small>A4横・印刷またはPDF</small></button>
     <button role="menuitem" onclick="openStart()">新規・サンプルを開く</button>
     <button role="menuitem" onclick="document.getElementById('json-file').click()">保存したファイルを開く</button>
     <button role="menuitem" onclick="togglePresent()">プレゼン表示<small>3Dだけを全画面に</small></button>
